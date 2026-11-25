@@ -28,21 +28,21 @@ public class AuditEventListener {
     public void onAuditEvent(AuditEvent event) {
         try {
             AuditLog auditLog = AuditLog.builder()
-                    .requestId(event.getRequestId())
-                    .username(event.getUsername())
-                    .ipAddress(toInet(event.getIpAddress()))
-                    .operation(event.getOperation())
-                    .resourceType(event.getResourceType())
-                    .resourceId(event.getResourceId())
-                    .status(event.getStatus())
-                    .details(event.getDetails())
-                    .timestamp(event.getOccurredAt())
+                    .requestId(event.requestId())
+                    .username(event.username())
+                    .ipAddress(toInet(event.ipAddress()))
+                    .operation(event.operation())
+                    .resourceType(event.resourceType())
+                    .resourceId(event.resourceId())
+                    .status(event.status())
+                    .details(event.details())
+                    .timestamp(event.occurredAt())
                     .build();
 
             auditLogRepository.save(auditLog);
 
             log.info("Audit logged: {} by {} - {}",
-                    event.getOperation(), event.getUsername(), event.getStatus());
+                    event.operation(), event.username(), event.status());
 
         } catch (Exception e) {
             log.error("Failed to save audit log", e);

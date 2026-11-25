@@ -9,6 +9,8 @@ import org.slf4j.MDC;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
+
 /**
  * Сервис для публикации событий аудита.
  * <p>
@@ -24,8 +26,7 @@ public class AuditEventPublisher {
     /**
      * Публикует событие аудита с извлечением контекста из MDC.
      */
-    public void publish(Object source,
-                        AuditOperation operation,
+    public void publish(AuditOperation operation,
                         ResourceType resourceType,
                         String resourceId,
                         CommonResponseStatus status,
@@ -36,7 +37,6 @@ public class AuditEventPublisher {
             String ipAddress = MDC.get(MdcConstants.IP_ADDRESS);
 
             AuditEvent event = new AuditEvent(
-                    source,
                     requestId,
                     username != null ? username : SecurityConstants.ANONYMOUS,
                     ipAddress,
@@ -44,7 +44,8 @@ public class AuditEventPublisher {
                     resourceType,
                     resourceId,
                     status,
-                    details
+                    details,
+                    Instant.now()
             );
 
             eventPublisher.publishEvent(event);
@@ -58,12 +59,11 @@ public class AuditEventPublisher {
     /**
      * Публикует событие о неудачной операции с информацией об исключении.
      */
-    public void publishFailure(Object source,
-                               AuditOperation operation,
+    public void publishFailure(AuditOperation operation,
                                ResourceType resourceType,
                                String resourceId,
                                Exception exception) {
-        publish(source, operation, resourceType, resourceId,
+        publish(operation, resourceType, resourceId,
                 CommonResponseStatus.ERROR, exception.getMessage());
     }
 }
