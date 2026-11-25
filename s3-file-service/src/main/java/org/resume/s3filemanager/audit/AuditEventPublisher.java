@@ -55,15 +55,4 @@ public class AuditEventPublisher {
             log.error("Failed to publish audit event", e);
         }
     }
-
-    /**
-     * Публикует событие о неудачной операции с информацией об исключении.
-     */
-    public void publishFailure(AuditOperation operation,
-                               ResourceType resourceType,
-                               String resourceId,
-                               Exception exception) {
-        publish(operation, resourceType, resourceId,
-                CommonResponseStatus.ERROR, exception.getMessage());
-    }
 }
