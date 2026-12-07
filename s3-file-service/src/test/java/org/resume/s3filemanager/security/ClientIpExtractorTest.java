@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class MySecurityUtilsTest {
+class ClientIpExtractorTest {
 
     private static final String IPV6_FULL = "0:0:0:0:0:0:0:1";
 
@@ -17,7 +17,7 @@ class MySecurityUtilsTest {
      */
     @Test
     void extractClientIp_returnsNull_whenRequestIsNull() {
-        assertThat(MySecurityUtils.extractClientIp(null)).isNull();
+        assertThat(ClientIpExtractor.extractClientIp(null)).isNull();
     }
 
     /**
@@ -29,7 +29,7 @@ class MySecurityUtilsTest {
         request.addHeader("X-Forwarded-For", "203.0.113.5, 10.0.0.1");
         request.setRemoteAddr("192.168.1.100");
 
-        assertThat(MySecurityUtils.extractClientIp(request)).isEqualTo("192.168.1.100");
+        assertThat(ClientIpExtractor.extractClientIp(request)).isEqualTo("192.168.1.100");
     }
 
     /**
@@ -40,7 +40,7 @@ class MySecurityUtilsTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("X-Real-IP", "203.0.113.10");
 
-        assertThat(MySecurityUtils.extractClientIp(request)).isEqualTo("203.0.113.10");
+        assertThat(ClientIpExtractor.extractClientIp(request)).isEqualTo("203.0.113.10");
     }
 
     /**
@@ -53,7 +53,7 @@ class MySecurityUtilsTest {
         when(request.getHeader("X-Real-IP")).thenReturn(null);
         when(request.getRemoteAddr()).thenReturn(IPV6_FULL);
 
-        assertThat(MySecurityUtils.extractClientIp(request)).isEqualTo("127.0.0.1");
+        assertThat(ClientIpExtractor.extractClientIp(request)).isEqualTo("127.0.0.1");
     }
 
     /**
@@ -66,7 +66,7 @@ class MySecurityUtilsTest {
         when(request.getHeader("X-Real-IP")).thenReturn(null);
         when(request.getRemoteAddr()).thenReturn("::1");
 
-        assertThat(MySecurityUtils.extractClientIp(request)).isEqualTo("127.0.0.1");
+        assertThat(ClientIpExtractor.extractClientIp(request)).isEqualTo("127.0.0.1");
     }
 
     /**
@@ -77,6 +77,6 @@ class MySecurityUtilsTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("192.168.1.100");
 
-        assertThat(MySecurityUtils.extractClientIp(request)).isEqualTo("192.168.1.100");
+        assertThat(ClientIpExtractor.extractClientIp(request)).isEqualTo("192.168.1.100");
     }
 }

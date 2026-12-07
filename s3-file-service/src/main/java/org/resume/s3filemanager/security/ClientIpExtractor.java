@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @UtilityClass
-public class MySecurityUtils {
+public class ClientIpExtractor {
 
     /**
      * Извлекает IP адрес клиента из HTTP запроса.
