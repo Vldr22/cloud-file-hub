@@ -1,7 +1,7 @@
 package org.resume.s3filemanager.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.github.javafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,7 +79,7 @@ class OutboxServiceTest {
      * Успешное сохранение события — событие сериализуется и сохраняется в Outbox.
      */
     @Test
-    void shouldSaveOutboxEvent_whenFileUploadEventIsValid() throws JsonProcessingException {
+    void shouldSaveOutboxEvent_whenFileUploadEventIsValid() throws JacksonException {
         String payload = "{\"fileId\":1}";
         when(yandexStorageProperties.getBucketName()).thenReturn("test-bucket");
         when(objectMapper.writeValueAsString(any())).thenReturn(payload);
@@ -102,9 +102,9 @@ class OutboxServiceTest {
      * Ошибка сериализации — бросается OutboxSerializationException.
      */
     @Test
-    void shouldThrowOutboxSerializationException_whenSerializationFails() throws JsonProcessingException {
+    void shouldThrowOutboxSerializationException_whenSerializationFails() throws JacksonException {
         when(yandexStorageProperties.getBucketName()).thenReturn("test-bucket");
-        when(objectMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("error") {});
+        when(objectMapper.writeValueAsString(any())).thenThrow(new JacksonException("error") {});
 
         assertThatThrownBy(() -> outboxService.saveFileUploadEvent(fileMetadata, user.getId()))
                 .isInstanceOf(OutboxSerializationException.class);

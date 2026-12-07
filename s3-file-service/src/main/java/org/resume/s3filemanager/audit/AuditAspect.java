@@ -34,7 +34,6 @@ public class AuditAspect {
 
             String resourceId = extractResourceId(joinPoint.getArgs());
             auditEventPublisher.publish(
-                    this,
                     operation,
                     resourceType,
                     resourceId,
@@ -47,7 +46,6 @@ public class AuditAspect {
         } catch (Throwable e) {
             String resourceId = extractResourceId(joinPoint.getArgs());
             auditEventPublisher.publish(
-                    this,
                     operation,
                     resourceType,
                     resourceId,

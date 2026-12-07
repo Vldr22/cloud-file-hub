@@ -31,7 +31,7 @@ public class FileMetadata {
     @Column(nullable = false)
     private long size;
 
-    @Column(length = 64, nullable = false, unique = true)
+    @Column(length = 64, nullable = false)
     private String fileHash;
 
     @Builder.Default
