@@ -3,6 +3,7 @@ package org.resume.s3filemanager.audit;
 import io.hypersistence.utils.hibernate.type.basic.Inet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.resume.s3filemanager.config.AsyncConfig;
 import org.resume.s3filemanager.entity.AuditLog;
 import org.resume.s3filemanager.repository.AuditLogRepository;
 import org.springframework.context.event.EventListener;
@@ -23,7 +24,7 @@ public class AuditEventListener {
 
     private final AuditLogRepository auditLogRepository;
 
-    @Async
+    @Async(AsyncConfig.EXECUTOR_BEAN_NAME)
     @EventListener
     public void onAuditEvent(AuditEvent event) {
         try {

@@ -9,7 +9,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: none
+      ddl-auto: validate
 
   # === Flyway ===
   flyway:
@@ -24,6 +24,13 @@ spring:
     multipart:
       max-file-size: 30MB
       max-request-size: 30MB
+
+  # === Task Scheduling ===
+  task:
+    scheduling:
+      pool:
+        size: 2
+      thread-name-prefix: scheduler-
 
   # === Kafka Configuration ===
   kafka:
