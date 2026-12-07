@@ -23,7 +23,7 @@
         <dotenv.version>3.0.0</dotenv.version>
         <tika.version>2.9.1</tika.version>
         <jaxb.version>2.3.1</jaxb.version>
-        <springdoc.version>2.3.0</springdoc.version>
+        <springdoc.version>2.10.1</springdoc.version>
         <javafaker.version>1.0.2</javafaker.version>
         <jacoco.version>0.8.12</jacoco.version>
         <shedlock.version>6.10.0</shedlock.version>

@@ -3,8 +3,8 @@ package org.resume.s3filemanager;
 import org.junit.jupiter.api.AfterEach;
 import org.resume.s3filemanager.scheduler.OutboxScheduler;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
@@ -20,7 +20,7 @@ import org.testcontainers.utility.DockerImageName;
 @SuppressWarnings("resource")
 public abstract class BaseIntegrationTest {
 
-    @MockBean
+    @MockitoBean
     private OutboxScheduler outboxScheduler;
 
     // CONSTANTS
