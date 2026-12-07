@@ -17,13 +17,14 @@
         <java.version>21</java.version>
         <jjwt.version>0.12.6</jjwt.version>
         <querydsl.version>5.1.0</querydsl.version>
-        <hypersistence.version>3.8.3</hypersistence.version>
+        <hypersistence.version>3.16.0</hypersistence.version>
+        <redisson.version>4.8.0</redisson.version>
         <awssdk.version>2.40.2</awssdk.version>
         <lombok.version>1.18.30</lombok.version>
         <dotenv.version>3.0.0</dotenv.version>
         <tika.version>2.9.1</tika.version>
         <jaxb.version>2.3.1</jaxb.version>
-        <springdoc.version>2.10.1</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <javafaker.version>1.0.2</javafaker.version>
         <jacoco.version>0.8.12</jacoco.version>
         <shedlock.version>6.10.0</shedlock.version>
@@ -72,8 +73,8 @@
             <scope>runtime</scope>
         </dependency>
         <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
@@ -82,7 +83,7 @@
         </dependency>
         <dependency>
             <groupId>io.hypersistence</groupId>
-            <artifactId>hypersistence-utils-hibernate-63</artifactId>
+            <artifactId>hypersistence-utils-hibernate-73</artifactId>
             <version>${hypersistence.version}</version>
         </dependency>
         <dependency>
@@ -127,13 +128,13 @@
         <dependency>
             <groupId>org.redisson</groupId>
             <artifactId>redisson-spring-boot-starter</artifactId>
-            <version>3.25.0</version>
+            <version>${redisson.version}</version>
         </dependency>
 
         <!--KAFKA-->
         <dependency>
-            <groupId>org.springframework.kafka</groupId>
-            <artifactId>spring-kafka</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
         <!--UTILS-->
@@ -190,8 +191,8 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.springframework.kafka</groupId>
-            <artifactId>spring-kafka-test</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

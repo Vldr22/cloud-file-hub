@@ -1,7 +1,7 @@
 package org.resume.s3filemanager.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.github.javafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -74,7 +74,7 @@ class OutboxEventProcessorTest {
 
     @Test
     @DisplayName("Успешная отправка - статус меняется на SENT, sentAt устанавливается")
-    void shouldMarkAsSent_whenKafkaSendSucceeds() throws JsonProcessingException {
+    void shouldMarkAsSent_whenKafkaSendSucceeds() throws JacksonException {
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
 
@@ -90,7 +90,7 @@ class OutboxEventProcessorTest {
 
     @Test
     @DisplayName("Ошибка Kafka - счётчик retry увеличивается, nextRetryAt обновляется")
-    void shouldIncrementRetryCount_whenKafkaSendFails() throws JsonProcessingException {
+    void shouldIncrementRetryCount_whenKafkaSendFails() throws JacksonException {
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
         doThrow(new KafkaSendException(new RuntimeException(), 1L))
@@ -109,7 +109,7 @@ class OutboxEventProcessorTest {
 
     @Test
     @DisplayName("Ошибка после всех retry - статус меняется на FAILED, файл получает ERROR")
-    void shouldMarkAsFailed_whenAllRetriesAreExhausted() throws JsonProcessingException {
+    void shouldMarkAsFailed_whenAllRetriesAreExhausted() throws JacksonException {
         FileMetadata file = FileMetadata.builder().id(FILE_ID).build();
         outboxEvent.setRetryCount(3);
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
@@ -130,7 +130,7 @@ class OutboxEventProcessorTest {
 
     @Test
     @DisplayName("Счётчик retry достиг максимума - последняя разрешённая попытка ещё планируется")
-    void shouldScheduleRetry_whenRetryCountEqualsMax() throws JsonProcessingException {
+    void shouldScheduleRetry_whenRetryCountEqualsMax() throws JacksonException {
         outboxEvent.setRetryCount(2);
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
@@ -151,7 +151,7 @@ class OutboxEventProcessorTest {
 
     @Test
     @DisplayName("Файл удалён до исчерпания retry - событие всё равно помечается FAILED")
-    void shouldMarkAsFailed_whenFileAlreadyDeleted() throws JsonProcessingException {
+    void shouldMarkAsFailed_whenFileAlreadyDeleted() throws JacksonException {
         outboxEvent.setRetryCount(3);
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
@@ -169,9 +169,9 @@ class OutboxEventProcessorTest {
 
     @Test
     @DisplayName("Ошибка десериализации - счётчик retry увеличивается")
-    void shouldIncrementRetryCount_whenDeserializationFails() throws JsonProcessingException {
+    void shouldIncrementRetryCount_whenDeserializationFails() throws JacksonException {
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
-                .thenThrow(new JsonProcessingException("error") {
+                .thenThrow(new JacksonException("error") {
                 });
         when(outboxProperties.getMaxRetryCount()).thenReturn(3);
         when(outboxProperties.getBaseBackoffMinutes()).thenReturn(5L);
@@ -187,7 +187,7 @@ class OutboxEventProcessorTest {
 
     @Test
     @DisplayName("Экспоненциальный backoff - задержка увеличивается с каждым retry")
-    void shouldApplyExponentialBackoff_whenRetrying() throws JsonProcessingException {
+    void shouldApplyExponentialBackoff_whenRetrying() throws JacksonException {
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
         doThrow(new KafkaSendException(new RuntimeException(), 1L))

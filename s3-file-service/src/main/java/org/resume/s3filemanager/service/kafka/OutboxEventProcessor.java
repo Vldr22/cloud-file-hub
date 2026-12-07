@@ -1,7 +1,7 @@
 package org.resume.s3filemanager.service.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.resume.common.model.FileUploadEvent;
@@ -41,7 +41,7 @@ public class OutboxEventProcessor {
      *
      * @param event событие для обработки
      */
-    @Transactional(noRollbackFor = {KafkaSendException.class, JsonProcessingException.class})
+    @Transactional(noRollbackFor = {KafkaSendException.class, JacksonException.class})
     public void process(OutboxEvent event) {
         try {
             FileUploadEvent fileUploadEvent = objectMapper.readValue(
@@ -62,7 +62,7 @@ public class OutboxEventProcessor {
             if (event.getStatus() == OutboxStatus.FAILED) {
                 markFileScanError(e.getFileId());
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             handleFailedEvent(event, e);
         }
     }
