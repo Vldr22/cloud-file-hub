@@ -34,7 +34,7 @@ public class JwtWhitelistService {
     public void saveToken(String username, String token, long ttlSeconds) {
         RBucket<String> bucket = getTokenBucket(username);
         bucket.set(token, Duration.ofSeconds(ttlSeconds));
-        log.info("Token saved for user: {} with TTL: {} seconds", username, ttlSeconds);
+        log.info("Token saved with TTL: {} seconds", ttlSeconds);
     }
 
     /**
@@ -52,7 +52,7 @@ public class JwtWhitelistService {
         boolean isValid = token != null && token.equals(storedToken);
 
         if (!isValid) {
-            log.warn("Token validation failed for user: {}", username);
+            log.warn("Token validation failed");
         }
 
         return isValid;
@@ -61,7 +61,7 @@ public class JwtWhitelistService {
     public void deleteToken(String username) {
         RBucket<String> bucket = getTokenBucket(username);
         bucket.delete();
-        log.info("Token deleted for user: {}", username);
+        log.info("Token deleted");
     }
 
     private String getToken(String username) {

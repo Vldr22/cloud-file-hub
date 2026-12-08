@@ -7,9 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.resume.s3filemanager.constant.MdcConstants;
 import org.resume.s3filemanager.enums.UserRole;
-import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -54,7 +52,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
             if (!jwtWhitelistService.isValid(username, token)) {
                 SecurityContextHolder.clearContext();
-                log.warn("Token validation failed for user: {}", username);
+                log.warn("Token validation failed");
                 return;
             }
 
@@ -67,9 +65,8 @@ public class JwtTokenFilter extends OncePerRequestFilter {
             );
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
-            MDC.put(MdcConstants.USERNAME, username);
 
-            log.debug("Authentication successful - User: {}, Role: {}", username, role);
+            log.debug("Authentication successful for role: {}", role);
 
         } catch (ExpiredJwtException e) {
             SecurityContextHolder.clearContext();

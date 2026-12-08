@@ -6,10 +6,7 @@ spring:
     password: ${POSTGRES_PASSWORD}
 
   jpa:
-    show-sql: true
-    properties:
-      hibernate:
-        format_sql: true
+    show-sql: false
 
   data:
     redis:
@@ -50,5 +47,7 @@ logging:
   level:
     root: INFO
     org.resume.s3filemanager: DEBUG
-    org.springframework.transaction: DEBUG
-    org.springframework.jdbc.datasource: DEBUG
+  structured:
+    ecs:
+      service:
+        environment: dev

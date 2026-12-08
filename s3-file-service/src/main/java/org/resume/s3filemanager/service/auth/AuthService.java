@@ -65,7 +65,7 @@ public class AuthService {
 
         jwtCookieService.setAuthCookie(response, token);
 
-        log.info("User logged in successfully: {}", user.getUsername());
+        log.info("User logged in successfully");
         return userMapper.toUserDetailsResponse(user);
     }
 
@@ -87,7 +87,7 @@ public class AuthService {
     @Auditable(operation = AuditOperation.REGISTER, resourceType = ResourceType.USER)
     public void register(RegisterRequest request) {
         userService.createUser(request.username(), request.password());
-        log.info("User registered successfully: {}", request.username());
+        log.info("User registered successfully");
     }
 
     /**
@@ -104,7 +104,7 @@ public class AuthService {
         jwtWhitelistService.deleteToken(username);
         jwtCookieService.clearAuthCookie(response);
 
-        log.info("User logged out successfully: {}", username);
+        log.info("User logged out successfully");
     }
 
     private User verifyCredentials(String username, String password) {
@@ -115,7 +115,7 @@ public class AuthService {
         }
 
         if (user.getStatus() == UserStatus.BLOCKED) {
-            log.warn("Blocked user attempted login: {}", username);
+            log.warn("Blocked user attempted login");
             throw new UserBlockedException(username);
         }
         return user;

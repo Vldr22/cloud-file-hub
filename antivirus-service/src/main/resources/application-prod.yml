@@ -13,3 +13,7 @@ logging:
     root: WARN
     org.resume.fileantivirusservice: INFO
     org.springframework.security: WARN
+  structured:
+    ecs:
+      service:
+        environment: prod

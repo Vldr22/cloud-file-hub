@@ -3,7 +3,6 @@ package org.resume.s3filemanager.audit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.resume.s3filemanager.constant.MdcConstants;
-import org.resume.s3filemanager.constant.SecurityConstants;
 import org.resume.s3filemanager.enums.CommonResponseStatus;
 import org.slf4j.MDC;
 import org.springframework.context.ApplicationEventPublisher;
@@ -14,7 +13,7 @@ import java.time.Instant;
 /**
  * Сервис для публикации событий аудита.
  * <p>
- * Извлекает контекстную информацию из MDC и создает события аудита.
+ * Добавляет контекст запроса к переданному актёру и публикует событие аудита.
  */
 @Slf4j
 @Service
@@ -24,21 +23,21 @@ public class AuditEventPublisher {
     private final ApplicationEventPublisher eventPublisher;
 
     /**
-     * Публикует событие аудита с извлечением контекста из MDC.
+     * Публикует событие аудита с идентификатором запроса и IP из MDC.
      */
-    public void publish(AuditOperation operation,
+    public void publish(String actorUsername,
+                        AuditOperation operation,
                         ResourceType resourceType,
                         String resourceId,
                         CommonResponseStatus status,
                         String details) {
         try {
             String requestId = MDC.get(MdcConstants.REQUEST_ID);
-            String username = MDC.get(MdcConstants.USERNAME);
             String ipAddress = MDC.get(MdcConstants.IP_ADDRESS);
 
             AuditEvent event = new AuditEvent(
                     requestId,
-                    username != null ? username : SecurityConstants.ANONYMOUS,
+                    actorUsername,
                     ipAddress,
                     operation,
                     resourceType,

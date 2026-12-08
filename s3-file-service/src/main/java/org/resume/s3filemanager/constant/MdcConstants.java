@@ -9,7 +9,6 @@ import lombok.experimental.UtilityClass;
 public class MdcConstants {
 
     public static final String REQUEST_ID = "requestId";
-    public static final String USERNAME = "username";
     public static final String IP_ADDRESS = "ip";
 
 }

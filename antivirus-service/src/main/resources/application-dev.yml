@@ -20,5 +20,7 @@ logging:
   level:
     root: INFO
     org.resume.fileantivirusservice: DEBUG
-    org.springframework.transaction: DEBUG
-    org.springframework.jdbc.datasource: DEBUG
+  structured:
+    ecs:
+      service:
+        environment: dev

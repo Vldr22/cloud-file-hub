@@ -21,6 +21,11 @@ spring:
       properties:
         spring.json.trusted.packages: "org.resume.common.model"
 
+logging:
+  structured:
+    format:
+      console: ecs
+
 server:
   port: 8081
 
