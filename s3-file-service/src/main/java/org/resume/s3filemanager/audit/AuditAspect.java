@@ -9,6 +9,9 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.resume.s3filemanager.constant.SecurityConstants;
 import org.resume.s3filemanager.dto.RegisterRequest;
 import org.resume.s3filemanager.enums.CommonResponseStatus;
+import org.resume.s3filemanager.security.AuthenticatedUser;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -28,12 +31,14 @@ public class AuditAspect {
 
         AuditOperation operation = auditable.operation();
         ResourceType resourceType = auditable.resourceType();
+        String actorUsername = getActorUsername();
 
         try {
             Object result = joinPoint.proceed();
 
             String resourceId = extractResourceId(joinPoint.getArgs());
             auditEventPublisher.publish(
+                    actorUsername,
                     operation,
                     resourceType,
                     resourceId,
@@ -46,6 +51,7 @@ public class AuditAspect {
         } catch (Throwable e) {
             String resourceId = extractResourceId(joinPoint.getArgs());
             auditEventPublisher.publish(
+                    actorUsername,
                     operation,
                     resourceType,
                     resourceId,
@@ -54,6 +60,18 @@ public class AuditAspect {
             );
             throw e;
         }
+    }
+
+    private String getActorUsername() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return SecurityConstants.ANONYMOUS;
+        }
+
+        Object principal = authentication.getPrincipal();
+        return principal instanceof AuthenticatedUser user
+                ? user.username()
+                : SecurityConstants.ANONYMOUS;
     }
 
     /**

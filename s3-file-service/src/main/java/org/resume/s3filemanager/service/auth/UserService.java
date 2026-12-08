@@ -61,7 +61,7 @@ public class UserService {
         try {
             userRepository.save(user);
         } catch (DataIntegrityViolationException e) {
-            log.warn("Concurrent registration detected for username: {}", username);
+            log.warn("Concurrent registration detected");
             throw new UserAlreadyExistsException();
         }
     }
@@ -76,7 +76,7 @@ public class UserService {
     public User findByUsername(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> {
-                    log.warn("User not found: {}", username);
+                    log.warn("User not found");
                     return new UserNotFoundException(username);
                 });
     }
@@ -110,7 +110,7 @@ public class UserService {
     @Transactional
     public void updateUploadStatus(User user, FileUploadStatus status) {
         if (user.getUploadStatus() == FileUploadStatus.UNLIMITED) {
-            log.debug("Upload status not changed for {}: user has UNLIMITED", user.getUsername());
+            log.debug("Upload status not changed: user has UNLIMITED upload status");
             return;
         }
         applyUploadStatus(user, status);

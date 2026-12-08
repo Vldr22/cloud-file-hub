@@ -51,7 +51,7 @@ public class FilePermissionService {
             throw new FileUploadLimitException();
         }
 
-        log.debug("Upload permission granted for user: {}", user.getUsername());
+        log.debug("Upload permission granted");
         return user;
     }
 

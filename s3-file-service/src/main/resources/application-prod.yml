@@ -42,4 +42,8 @@ logging:
     root: WARN
     org.resume.s3filemanager: INFO
     org.springframework.security: WARN
+  structured:
+    ecs:
+      service:
+        environment: prod
 

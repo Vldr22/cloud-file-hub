@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.resume.common.model.ScanStatus;
 import org.resume.s3filemanager.BaseIntegrationTest;
 import org.resume.s3filemanager.constant.MdcConstants;
+import org.resume.s3filemanager.entity.AuditLog;
 import org.resume.s3filemanager.entity.FileMetadata;
 import org.resume.s3filemanager.entity.User;
 import org.resume.s3filemanager.enums.FileUploadStatus;
@@ -19,12 +20,15 @@ import org.resume.s3filemanager.security.AuthenticatedUser;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyExistsException;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -72,8 +76,10 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
         authenticatedUser = new AuthenticatedUser(user.getUsername(), user.getRole());
 
         MDC.put(MdcConstants.REQUEST_ID, UUID.randomUUID().toString());
-        MDC.put(MdcConstants.USERNAME, user.getUsername());
         MDC.put(MdcConstants.IP_ADDRESS, "127.0.0.1");
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(authenticatedUser, null, List.of())
+        );
 
         byte[] imageBytes = Objects.requireNonNull(getClass().getClassLoader()
                 .getResourceAsStream("fixtures/java_black.png")).readAllBytes();
@@ -95,6 +101,7 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
     @AfterEach
     void tearDown() {
         MDC.clear();
+        SecurityContextHolder.clearContext();
     }
 
     /**
@@ -155,7 +162,10 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
         fileFacadeService.deleteFile(uniqueName, authenticatedUser);
 
         await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
-                assertThat(auditLogRepository.count()).isEqualTo(3));
+                assertThat(auditLogRepository.findAll())
+                        .hasSize(3)
+                        .extracting(AuditLog::getUsername)
+                        .containsOnly(user.getUsername()));
     }
 
     /**

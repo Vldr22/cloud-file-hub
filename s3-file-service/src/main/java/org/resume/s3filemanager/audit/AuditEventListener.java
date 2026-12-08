@@ -42,8 +42,7 @@ public class AuditEventListener {
 
             auditLogRepository.save(auditLog);
 
-            log.info("Audit logged: {} by {} - {}",
-                    event.operation(), event.username(), event.status());
+            log.info("Audit log saved: {} - {}", event.operation(), event.status());
 
         } catch (Exception e) {
             log.error("Failed to save audit log", e);

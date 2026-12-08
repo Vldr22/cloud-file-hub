@@ -65,6 +65,7 @@ jobs:
           JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
           ADMIN_NAME: ${{ secrets.ADMIN_NAME }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
           CORS_ALLOWED_ORIGINS: ${{ secrets.CORS_ALLOWED_ORIGINS }}
           GHCR_PAT: ${{ secrets.GHCR_PAT }}
         with:
@@ -72,9 +73,10 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           command_timeout: 15m
-          envs: POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,REDIS_PASSWORD,ACCESS_KEY,SECRET_KEY,JWT_SECRET_KEY,ADMIN_NAME,ADMIN_PASSWORD,CORS_ALLOWED_ORIGINS,GHCR_PAT
+          envs: POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,REDIS_PASSWORD,ACCESS_KEY,SECRET_KEY,JWT_SECRET_KEY,ADMIN_NAME,ADMIN_PASSWORD,GRAFANA_ADMIN_PASSWORD,CORS_ALLOWED_ORIGINS,GHCR_PAT
           script: |
             set -e
+            : "${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD secret is required}"
             cd /opt/cloudfilehub
 
             # Получаем актуальные конфиги из репозитория
@@ -99,6 +101,7 @@ jobs:
             printf 'JWT_SECRET_KEY=%s\n'       "$JWT_SECRET_KEY"       >> .env
             printf 'ADMIN_NAME=%s\n'           "$ADMIN_NAME"           >> .env
             printf 'ADMIN_PASSWORD=%s\n'       "$ADMIN_PASSWORD"       >> .env
+            printf 'GRAFANA_ADMIN_PASSWORD=%s\n' "$GRAFANA_ADMIN_PASSWORD" >> .env
             printf 'CORS_ALLOWED_ORIGINS=%s\n' "$CORS_ALLOWED_ORIGINS" >> .env
             chmod 600 .env
 
@@ -106,11 +109,11 @@ jobs:
             echo "$GHCR_PAT" | docker login ghcr.io -u vldr22 --password-stdin
 
             # Deploy
-            docker-compose pull s3-file-service antivirus-service
-            docker-compose up -d --remove-orphans
+            docker-compose -f docker-compose.yml -f docker-compose.observability.yml pull s3-file-service antivirus-service
+            docker-compose -f docker-compose.yml -f docker-compose.observability.yml up -d --remove-orphans
 
             # Compose не пересоздаёт nginx при изменении nginx.conf - перезапуск подхватывает новый конфиг
-            docker-compose restart nginx
+            docker-compose -f docker-compose.yml -f docker-compose.observability.yml restart nginx
 
             # Чистим неиспользуемые образы
             docker image prune -f
@@ -171,5 +174,5 @@ jobs:
               docker tag "$IMAGE_PREFIX/$SERVICE:previous" "$IMAGE_PREFIX/$SERVICE:latest"
             done
 
-            docker-compose up -d s3-file-service antivirus-service
+            docker-compose -f docker-compose.yml -f docker-compose.observability.yml up -d s3-file-service antivirus-service
             echo "Rollback complete"
