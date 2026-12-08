@@ -16,16 +16,7 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 
 /**
- * Конфигурация Kafka retry и Dead Letter Topic.
- * <p>
- * Стратегия обработки ошибок:
- * <ul>
- *   <li>N попыток с exponential backoff</li>
- *   <li>После исчерпания попыток — отправка в DLT</li>
- *   <li>Логирование каждой retry попытки</li>
- * </ul>
- * <p>
- * @see KafkaProperties
+ * Настраивает повторную обработку Kafka-событий и отправку неуспешных сообщений в DLT.
  */
 @Slf4j
 @Configuration
@@ -37,11 +28,6 @@ public class KafkaRetryConfig {
     private final KafkaProperties kafkaProperties;
     private final FileScanResultProducer fileScanResultProducer;
 
-    /**
-     * Создаёт {@link DefaultErrorHandler} с exponential backoff и DLT.
-     *
-     * @return настроенный error handler
-     */
     @Bean
     public DefaultErrorHandler errorHandler() {
         ExponentialBackOffWithMaxRetries backOff = createBackOff();
@@ -54,7 +40,7 @@ public class KafkaRetryConfig {
     }
 
     /**
-     * Создаёт BackOff стратегию с exponential увеличением задержки.
+     * Создает стратегию повторов с экспоненциально растущей задержкой.
      */
     private ExponentialBackOffWithMaxRetries createBackOff() {
         KafkaProperties.RetryConfig retry = kafkaProperties.getRetry();
@@ -70,11 +56,7 @@ public class KafkaRetryConfig {
     }
 
     /**
-     * Создаёт recoverer для отправки failed сообщений в DLT.
-     * <p>
-     * Сохраняет оригинальный partition для консистенции.
-     *
-     * @return настроенный recoverer
+     * Создает обработчик, сохраняющий partition исходного сообщения при отправке в DLT.
      */
     private DeadLetterPublishingRecoverer createRecoverer() {
         return new DeadLetterPublishingRecoverer(
@@ -97,7 +79,7 @@ public class KafkaRetryConfig {
     }
 
     /**
-     * Отправляет ERROR статус в file-scan-results перед отправкой в DLT.
+     * Отправляет результат со статусом ERROR перед переносом события в DLT.
      */
     private void sendErrorStatus(Object recordValue) {
         try {
@@ -114,12 +96,7 @@ public class KafkaRetryConfig {
     }
 
     /**
-     * Настраивает логирование retry попыток.
-     * <p>
-     * Логирует только попытки до достижения лимита,
-     * последняя попытка логируется в {@link #createRecoverer()}.
-     *
-     * @param errorHandler error handler для настройки
+     * Настраивает логирование повторов; исчерпание попыток фиксирует обработчик DLT.
      */
     private void configureRetryListener(DefaultErrorHandler errorHandler) {
         int maxAttempts = kafkaProperties.getRetry().getMaxAttempts();

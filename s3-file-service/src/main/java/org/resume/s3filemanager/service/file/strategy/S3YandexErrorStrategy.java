@@ -5,6 +5,9 @@ import org.resume.s3filemanager.constant.ErrorMessages;
 import org.resume.s3filemanager.exception.S3YandexException;
 import org.springframework.stereotype.Component;
 
+/**
+ * Преобразует ошибку объектного хранилища в безопасное сообщение для пользователя.
+ */
 @Slf4j
 @Component
 public class S3YandexErrorStrategy implements ErrorResponseStrategy {

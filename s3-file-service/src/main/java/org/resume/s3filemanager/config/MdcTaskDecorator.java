@@ -6,14 +6,13 @@ import org.springframework.core.task.TaskDecorator;
 import java.util.Map;
 
 /**
- * Декоратор задач для Spring @Async.
- * <p>
- * Передаёт MDC (requestId, ip) в асинхронный поток.
- * <p>
- * После завершения задачи контекст ОЧИЩАЕТСЯ, чтобы избежать утечек.
+ * Передаёт MDC асинхронной задаче и очищает контекст после её выполнения.
  */
 public class MdcTaskDecorator implements TaskDecorator {
 
+    /**
+     * Копирует MDC в задачу и очищает контекст потока после её завершения.
+     */
     @Override
     public Runnable decorate(Runnable runnable) {
         Map<String, String> contextMap = MDC.getCopyOfContextMap();

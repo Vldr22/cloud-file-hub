@@ -3,6 +3,9 @@ package org.resume.s3filemanager.exception;
 import lombok.Getter;
 import org.resume.s3filemanager.constant.ErrorMessages;
 
+/**
+ * Сигнализирует, что пользователь не найден по переданному идентификатору.
+ */
 @Getter
 public class UserNotFoundException extends RuntimeException {
 

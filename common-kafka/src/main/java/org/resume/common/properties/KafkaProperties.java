@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Конфигурация Kafka топиков и retry политики.
+ * Настройки топиков Kafka и политики повторной доставки.
  */
 @Data
 @Validated

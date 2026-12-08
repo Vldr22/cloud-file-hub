@@ -5,6 +5,9 @@ import org.resume.s3filemanager.constant.ErrorMessages;
 import org.resume.s3filemanager.exception.FileReadException;
 import org.springframework.stereotype.Component;
 
+/**
+ * Преобразует ошибку чтения файла в сообщение для пользователя.
+ */
 @Slf4j
 @Component
 public class FileReadErrorStrategy implements ErrorResponseStrategy {

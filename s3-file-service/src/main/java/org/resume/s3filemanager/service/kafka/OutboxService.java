@@ -21,10 +21,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Сервис для работы с Outbox таблицей.
- * <p>
- * Сохраняет события в рамках транзакции загрузки файла.
- * Scheduler периодически вызывает processPendingEvents для доставки в Kafka.
+ * Сохраняет события загрузки в outbox и передаёт готовые события обработчику Kafka.
  */
 @Slf4j
 @Service
@@ -38,6 +35,9 @@ public class OutboxService {
     private final OutboxProperties outboxProperties;
     private final YandexStorageProperties yandexStorageProperties;
 
+    /**
+     * Сохраняет событие загрузки в outbox в текущей транзакции.
+     */
     public void saveFileUploadEvent(FileMetadata metadata, Long userId) {
         try {
             FileUploadEvent event = FileUploadEvent.builder()
@@ -58,6 +58,9 @@ public class OutboxService {
         }
     }
 
+    /**
+     * Обрабатывает ограниченную настройками пачку событий, срок повтора которых наступил.
+     */
     public void processPendingEvents() {
         List<OutboxEvent> events = outboxRepository.findPendingEvents(
                 OutboxStatus.PENDING,

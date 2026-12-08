@@ -3,7 +3,7 @@ package org.resume.s3filemanager.constant;
 import lombok.experimental.UtilityClass;
 
 /**
- * Константы для JWT аутентификации и безопасности.
+ * Содержит значения, используемые при обработке JWT и безопасности.
  */
 @UtilityClass
 public class SecurityConstants {

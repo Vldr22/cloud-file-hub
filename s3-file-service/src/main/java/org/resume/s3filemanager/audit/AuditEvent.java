@@ -5,7 +5,7 @@ import org.resume.s3filemanager.enums.CommonResponseStatus;
 import java.time.Instant;
 
 /**
- * Событие аудита операции.
+ * Содержит данные об аудируемой операции и контексте запроса.
  */
 public record AuditEvent(
         String requestId,

@@ -4,7 +4,7 @@ import jakarta.validation.ConstraintValidatorContext;
 import lombok.experimental.UtilityClass;
 
 /**
- * Утилита для регистрации кастомного сообщения об ошибке валидации.
+ * Вспомогательные методы для валидаторов Bean Validation.
  */
 @UtilityClass
 public class ConstraintValidatorUtils {

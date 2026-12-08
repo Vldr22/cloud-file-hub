@@ -7,14 +7,7 @@ import org.resume.common.model.ScanStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * Сервис для обработки результатов антивирусного сканирования.
- * <p>
- * Обрабатывает различные статусы сканирования:
- * <ul>
- *   <li>CLEAN — обновляет статус в БД</li>
- *   <li>INFECTED — блокирует файл статусом в БД, затем удаляет из S3</li>
- *   <li>ERROR — обновляет статус в БД</li>
- * </ul>
+ * Применяет результаты антивирусной проверки и блокирует заражённые файлы.
  */
 @Slf4j
 @Service
@@ -25,11 +18,8 @@ public class FileScanResultService {
     private final YandexStorageService yandexStorageService;
 
     /**
-     * Обрабатывает результат сканирования файла.
-     * <p>
-     * Не транзакционный: S3-вызов выполняется вне транзакции БД.
-     *
-     * @param result результат сканирования от antivirus-service
+     * Обновляет статус файла; заражённый объект блокируется в БД до удаления из S3.
+     * Общей транзакции между БД и S3 нет, поэтому сбой удаления оставляет файл заблокированным.
      */
     public void processScanResult(FileScanResult result) {
         String s3Key = result.getS3Key();
@@ -43,9 +33,7 @@ public class FileScanResultService {
     }
 
     /**
-     * Обрабатывает заражённый файл: сначала блокирует его статусом INFECTED,
-     * затем удаляет из S3. При сбое удаления объект остаётся в бакете,
-     * но файл уже недоступен для скачивания.
+     * Сначала блокирует заражённый файл в БД, затем удаляет объект из S3.
      */
     private void handleInfectedFile(FileScanResult result) {
         String s3Key = result.getS3Key();

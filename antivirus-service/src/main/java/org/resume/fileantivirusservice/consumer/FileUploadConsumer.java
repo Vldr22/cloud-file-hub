@@ -9,11 +9,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Consumer для обработки событий загрузки файлов из Kafka.
- * <p>
- * Retry и DLT настроены в {@link KafkaRetryConfig}.
- * При ошибке Spring Kafka автоматически делает retry с exponential backoff,
- * после исчерпания попыток отправляет в DLT.
+ * Принимает события загрузки файлов и передает их в процесс сканирования.
  */
 @Slf4j
 @Component
@@ -22,6 +18,9 @@ public class FileUploadConsumer {
 
     private final FileOrchestrationService fileOrchestrationService;
 
+    /**
+     * Ошибка обработки передается Spring Kafka для повторной доставки или отправки в DLT.
+     */
     @KafkaListener(
             topics = "${kafka.topics.file-upload-events}",
             groupId = "${spring.kafka.consumer.group-id}"

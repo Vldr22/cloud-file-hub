@@ -5,6 +5,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Событие о загрузке файла, передаваемое сервису антивирусной проверки.
+ */
 @Data
 @Builder
 @NoArgsConstructor

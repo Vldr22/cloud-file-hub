@@ -13,6 +13,9 @@ import xyz.capybara.clamav.commands.scan.result.ScanResult;
 import java.io.InputStream;
 import java.time.Instant;
 
+/**
+ * Выполняет антивирусную проверку файла через ClamAV.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -20,6 +23,11 @@ public class ClamAVService {
 
     private final ClamavClient clamavClient;
 
+    /**
+     * Возвращает результат проверки; при недоступности ClamAV выбрасывает техническое исключение.
+     *
+     * @throws ClamAvScanException если проверку не удалось выполнить
+     */
     public FileScanResult scanFile(String s3Key, InputStream inputStream) {
         try {
             ScanResult scanResult = clamavClient.scan(inputStream);

@@ -18,8 +18,9 @@ import java.io.IOException;
 import java.util.Collections;
 
 /**
- * Аутентификация по JWT из cookie с проверкой по whitelist.
- * Отказ (401/403) решает слой авторизации, фильтр только наполняет SecurityContext.
+ * Проверяет JWT из cookie и помещает подтверждённого пользователя в {@code SecurityContext}.
+ *
+ * <p>Отсутствующий или недействительный токен оставляет запрос анонимным; отказ формирует слой авторизации.
  */
 @Slf4j
 @Component
@@ -44,7 +45,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Ставит аутентификацию при валидном токене, иначе очищает контекст.
+     * Устанавливает аутентификацию по токену или очищает контекст при ошибке проверки.
      */
     private void authenticate(String token, HttpServletRequest request) {
         try {

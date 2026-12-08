@@ -8,13 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import xyz.capybara.clamav.ClamavClient;
 
 /**
- * Конфигурация ClamAV клиента для антивирусного сканирования.
- * <p>
- * Создает {@link ClamavClient} с настройками подключения к ClamAV демону.
- * Используется для сканирования файлов на вирусы через TCP соединение.
- *
- * @see ClamAVProperties
- * @see ClamavClient
+ * Конфигурация клиента для подключения к демону ClamAV.
  */
 @Slf4j
 @Configuration

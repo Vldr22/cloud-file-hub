@@ -12,11 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 /**
- * Слушатель событий аудита.
- * <p>
- * Асинхронно обрабатывает {@link AuditEvent} и сохраняет их в базу данных.
+ * Асинхронно сохраняет события аудита в базу данных.
  */
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -24,6 +21,9 @@ public class AuditEventListener {
 
     private final AuditLogRepository auditLogRepository;
 
+    /**
+     * Сохраняет событие аудита; ошибки записи логируются и не прерывают обработку запроса.
+     */
     @Async(AsyncConfig.EXECUTOR_BEAN_NAME)
     @EventListener
     public void onAuditEvent(AuditEvent event) {

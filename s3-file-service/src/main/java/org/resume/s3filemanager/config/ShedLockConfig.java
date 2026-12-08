@@ -11,16 +11,16 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import javax.sql.DataSource;
 
 /**
- * Конфигурация блокировок ShedLock.
- * <p>
- * Задачи с @SchedulerLock выполняются только на одном экземпляре приложения.
- * Блокировки хранятся в таблице shedlock, время берётся из Postgres через usingDbTime().
+ * Настраивает распределённые блокировки ShedLock по времени базы данных.
  */
 @Configuration
 @EnableScheduling
 @EnableSchedulerLock(defaultLockAtMostFor = "PT5M")
 public class ShedLockConfig {
 
+    /**
+     * Создаёт JDBC-провайдер блокировок, использующий время базы данных.
+     */
     @Bean
     public LockProvider lockProvider(DataSource dataSource) {
         return new JdbcTemplateLockProvider(

@@ -14,14 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Сервис оркестрации процесса сканирования файлов.
- * <p>
- * Координирует работу сервисов скачивания, сканирования и отправки результатов.
- * Любые ошибки пробрасываются выше для обработки в {@link FileUploadConsumer}.
- *
- * @see S3YandexService
- * @see ClamAVService
- * @see FileScanResultProducer
+ * Координирует скачивание файла, проверку ClamAV и отправку результата в Kafka.
  */
 @Slf4j
 @Service
@@ -33,16 +26,7 @@ public class FileOrchestrationService {
     private final FileScanResultProducer fileScanResultProducer;
 
     /**
-     * Обрабатывает событие загрузки файла.
-     * <p>
-     * Выполняет полный цикл обработки:
-     * <ol>
-     *   <li>Скачивание файла из S3</li>
-     *   <li>Антивирусное сканирование через ClamAV</li>
-     *   <li>Отправка результата в Kafka</li>
-     * </ol>
-     *
-     * @param event событие загрузки файла с метаданными
+     * Обрабатывает событие загрузки и пробрасывает ошибки для запуска retry Kafka.
      */
     public void processFileUpload(FileUploadEvent event) {
         log.info("Processing file upload: fileId={}, s3Key={}", event.getFileId(), event.getS3Key());

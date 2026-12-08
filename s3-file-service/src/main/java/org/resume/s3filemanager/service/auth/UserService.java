@@ -23,10 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Сервис для управления пользователями системы.
- * <p>
- * Обрабатывает создание пользователей с различными ролями,
- * поиск по имени пользователя и обновление статусов загрузки файлов.
+ * Создаёт пользователей и управляет их статусами и загрузками.
  */
 @Slf4j
 @Service
@@ -38,14 +35,9 @@ public class UserService {
     private final FileMetadataRepository fileMetadataRepository;
 
     /**
-     * Создает нового пользователя с ролью USER.
-     * <p>
-     * Ранняя проверка имени даёт дружелюбный 409 без попытки insert;
-     * гонку параллельных регистраций закрывает уникальный constraint БД -
-     * его нарушение перехватывается и приводит к тому же исключению.
+     * Хеширует пароль и создаёт пользователя; уникальное ограничение БД закрывает гонку регистраций.
      *
-     * @param password пароль в открытом виде - хеш будет присвоен перед сохранением
-     * @throws UserAlreadyExistsException если пользователь с таким именем уже существует
+     * @throws UserAlreadyExistsException если имя уже занято
      */
     public void createUser(String username, String password) {
         if (existsByUsername(username)) {
@@ -69,8 +61,6 @@ public class UserService {
     /**
      * Находит пользователя по имени.
      *
-     * @param username имя пользователя для поиска
-     * @return найденный пользователь
      * @throws UserNotFoundException если пользователь не найден
      */
     public User findByUsername(String username) {
@@ -82,11 +72,9 @@ public class UserService {
     }
 
     /**
-     * Находит пользователя по имени.
+     * Находит пользователя для входа, скрывая факт отсутствия учётной записи.
      *
-     * @param username имя пользователя для поиска
-     * @return найденный пользователь
-     * @throws BadCredentialsException если пользователь не найден для обеспечения безопасности
+     * @throws BadCredentialsException если имя не найдено
      */
     public User findByUsernameForAuth(String username) {
         return userRepository.findByUsername(username)
@@ -94,18 +82,14 @@ public class UserService {
     }
 
     /**
-     * Проверяет существование пользователя по имени.
-     *
-     * @param username имя пользователя для проверки
-     * @return true если пользователь существует, false в противном случае
+     * Проверяет, занято ли имя пользователя.
      */
     public boolean existsByUsername(String username) {
         return userRepository.existsByUsername(username);
     }
 
     /**
-     * Обновляет статус загрузки в бизнес-потоке. Не касается пользователей
-     * с UNLIMITED: безлимит выдаёт и снимает только админ через {@link #overrideUploadStatus}.
+     * Обновляет статус загрузки, сохраняя выданный администратором {@code UNLIMITED}.
      */
     @Transactional
     public void updateUploadStatus(User user, FileUploadStatus status) {
@@ -117,22 +101,33 @@ public class UserService {
     }
 
     /**
-     * Административная перезапись статуса загрузки, включая UNLIMITED.
+     * Изменяет статус загрузки, включая административный режим {@code UNLIMITED}.
      */
     @Transactional
     public void overrideUploadStatus(User user, FileUploadStatus uploadStatus) {
         applyUploadStatus(user, uploadStatus);
     }
 
+    /**
+     * Возвращает страницу пользователей в порядке идентификатора.
+     */
     public Page<User> findAll(Pageable pageable) {
         return userRepository.findAllByOrderByIdAsc(pageable);
     }
 
+    /**
+     * Находит пользователя по идентификатору.
+     *
+     * @throws UserNotFoundException если пользователь не найден
+     */
     public User findById(Long userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
     }
 
+    /**
+     * Обновляет состояние учётной записи пользователя.
+     */
     @Transactional
     public void updateStatus(User user, UserStatus status) {
         user.setStatus(status);
@@ -145,9 +140,9 @@ public class UserService {
     }
 
     /**
-     * Удаляет пользователя и его файлы одной транзакцией.
+     * Удаляет пользователя и его метаданные одной транзакцией.
      *
-     * @return S3-ключи удалённых файлов для очистки бакета вне транзакции
+     * @return S3-ключи для очистки бакета после завершения транзакции
      */
     @Transactional
     public List<String> deleteWithFiles(User user) {

@@ -21,12 +21,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
 /**
- * Сервис для генерации и parsing'а JWT токенов.
- * <p>
- * Использует HMAC-SHA алгоритм с секретным ключом из конфигурации.
- * Токены содержат subject (имя пользователя) и роль в claims.
+ * Подписывает и проверяет JWT с ключом HMAC из конфигурации.
  *
- * @see JwtTokenProperties
+ * <p>При создании отклоняет декодированный ключ короче 32 байт.
  */
 @Service
 @EnableConfigurationProperties(JwtTokenProperties.class)
@@ -37,6 +34,9 @@ public class JwtTokenService {
     @Getter
     private final long expirationSeconds;
 
+    /**
+     * Создаёт сервис и проверяет минимальную длину секретного ключа.
+     */
     public JwtTokenService(JwtTokenProperties jwtTokenConstants) {
         try {
             byte[] keyBytes = Decoders.BASE64.decode(jwtTokenConstants.getSecretKey());
@@ -51,18 +51,7 @@ public class JwtTokenService {
     }
 
     /**
-     * Генерирует JWT токен для пользователя с указанной ролью.
-     * <p>
-     * Токен содержит:
-     * <ul>
-     *   <li>Subject: имя пользователя</li>
-     *   <li>Claim 'role': роль пользователя</li>
-     *   <li>Expiration: время истечения токена</li>
-     * </ul>
-     *
-     * @param subject имя пользователя (subject в токене)
-     * @param userRole роль пользователя
-     * @return подписанный JWT токен
+     * Создаёт подписанный токен с именем пользователя, ролью и сроком действия.
      */
     public String generateToken(String subject, UserRole userRole) {
         Instant now = Instant.now();
@@ -80,22 +69,18 @@ public class JwtTokenService {
     }
 
     /**
-     * Извлекает имя пользователя (subject) из JWT токена.
+     * Извлекает имя пользователя из проверенного токена.
      *
-     * @param token JWT токен для parsing'а
-     * @return имя пользователя
-     * @throws JwtException если токен невалидный или истек
+     * @throws JwtException если токен недействителен или истёк
      */
     public String extractSubject(String token) {
         return extractClaims(token).getSubject();
     }
 
     /**
-     * Извлекает роль пользователя из claims токена.
+     * Извлекает authority пользователя из проверенного токена.
      *
-     * @param token JWT токен для parsing'а
-     * @return роль пользователя в формате authority (например, "ROLE_USER")
-     * @throws JwtException если токен невалидный или истек
+     * @throws JwtException если токен недействителен или истёк
      */
     public String extractRole(String token) {
         return extractClaims(token).get(SecurityConstants.CLAIM_ROLE, String.class);

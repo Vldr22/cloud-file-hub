@@ -3,7 +3,7 @@ package org.resume.fileantivirusservice.constant;
 import lombok.experimental.UtilityClass;
 
 /**
- * Константы для сообщений об ошибках.
+ * Сообщения об ошибках сервиса антивирусной проверки.
  */
 @UtilityClass
 public class ErrorMessages {

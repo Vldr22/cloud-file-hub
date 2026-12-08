@@ -10,11 +10,9 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Consumer результатов антивирусного сканирования.
- * <p>
- * Слушает topic file-scan-results и обновляет статус файла в БД.
- * При отсутствии файла в БД — пропускает сообщение без ошибки.
- * При других ошибках — пробрасывает exception для retry, затем DLT (см. {@link KafkaRetryConfig}).
+ * Применяет результаты сканирования из Kafka к метаданным файлов.
+ *
+ * <p>Отсутствующий файл пропускается; остальные ошибки передаются механизму retry и DLT.
  */
 @Slf4j
 @Component
@@ -23,6 +21,9 @@ public class FileScanResultConsumer {
 
     private final FileScanResultService fileScanResultService;
 
+    /**
+     * Применяет результат; если файла нет в БД, подтверждает сообщение без повтора.
+     */
     @KafkaListener(
             topics = "${kafka.topics.file-scan-results}",
             groupId = "${spring.kafka.consumer.group-id}"

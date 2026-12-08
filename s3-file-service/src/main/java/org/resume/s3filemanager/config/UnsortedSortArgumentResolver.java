@@ -8,10 +8,13 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
 /**
- * Игнорирует параметр sort от клиента: порядок выдачи задаёт сервер в запросах к БД.
+ * Игнорирует сортировку из запроса, оставляя порядок выдачи серверу.
  */
 public class UnsortedSortArgumentResolver extends SortHandlerMethodArgumentResolver {
 
+    /**
+     * Возвращает несортированный порядок независимо от параметров запроса.
+     */
     @Override
     public Sort resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
                                 NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {

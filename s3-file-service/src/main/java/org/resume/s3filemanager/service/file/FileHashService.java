@@ -8,10 +8,7 @@ import org.resume.s3filemanager.repository.FileMetadataRepository;
 import org.springframework.stereotype.Service;
 
 /**
- * Сервис для вычисления хеша файлов и обнаружения дубликатов.
- * <p>
- * Использует MD5 хеширование для идентификации дубликатов файлов
- * в рамках каждого пользователя отдельно.
+ * Вычисляет MD5 файла и обнаруживает дубликаты в пределах одного пользователя.
  */
 @Slf4j
 @Service
@@ -21,21 +18,16 @@ public class FileHashService {
     private final FileMetadataRepository fileMetadataRepository;
 
     /**
-     * Вычисляет MD5 хеш содержимого файла.
-     *
-     * @param fileBytes содержимое файла в виде массива байт
-     * @return MD5 хеш в виде шестнадцатеричной строки
+     * Возвращает MD5 содержимого файла в шестнадцатеричном формате.
      */
     public String calculateMD5(byte[] fileBytes) {
         return DigestUtils.md5DigestAsHex(fileBytes);
     }
 
     /**
-     * Проверяет наличие файла с заданным хешем у пользователя.
+     * Выбрасывает исключение, если у пользователя уже есть файл с таким хешем.
      *
-     * @param fileHash MD5 хеш файла
-     * @param userId идентификатор пользователя для проверки дубликатов
-     * @throws DuplicateFileException если дубликат найден у данного пользователя
+     * @throws DuplicateFileException если найден дубликат
      */
     public void checkDuplicateInDatabase(String fileHash, Long userId) {
         if (fileMetadataRepository.existsByFileHashAndUserId(fileHash, userId)) {

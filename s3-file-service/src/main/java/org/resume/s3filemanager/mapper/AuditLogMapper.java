@@ -6,13 +6,16 @@ import org.resume.s3filemanager.dto.AuditLogResponse;
 import org.resume.s3filemanager.entity.AuditLog;
 
 /**
- * Маппинг записи аудита в DTO.
+ * Преобразует запись аудита в DTO ответа.
  */
 @Mapper(config = MapStructConfig.class)
 public interface AuditLogMapper {
 
     AuditLogResponse toAuditLogResponse(AuditLog auditLog);
 
+    /**
+     * Возвращает строковый IP-адрес или null, если адрес не задан.
+     */
     default String toIpAddress(Inet inet) {
         if (inet == null) {
             return null;

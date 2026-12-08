@@ -8,9 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Конфигурация для подключения к Yandex Object Storage (S3-совместимое API).
- * <p>
- * Свойства загружаются из application.yml с префиксом "yandex.storage".
+ * Настройки подключения к Yandex Object Storage через S3-совместимый API.
  */
 
 @Data

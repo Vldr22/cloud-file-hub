@@ -28,13 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 /**
- * REST контроллер для управления файлами.
- * <p>
- * Предоставляет API для загрузки, скачивания и удаления файлов.
- * Поддерживает одиночную загрузку (для всех пользователей) и
- * множественную загрузку (только для администраторов).
- *
- * @see FileFacadeService
+ * Обрабатывает запросы загрузки, скачивания и удаления файлов.
  */
 @Validated
 @RestController
@@ -45,6 +39,9 @@ public class FileController {
 
     private final FileFacadeService fileFacadeService;
 
+    /**
+     * Загружает файл и запускает антивирусное сканирование.
+     */
     @Operation(summary = "Загрузить файл", description = "Загружает один файл. Обычные пользователи — только 1 файл, админы — без ограничений")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Файл загружен и ожидает антивирусной проверки"),
@@ -63,6 +60,9 @@ public class FileController {
         return CommonResponse.success(fileFacadeService.uploadFile(file, authenticatedUser));
     }
 
+    /**
+     * Загружает несколько файлов для администратора.
+     */
     @Operation(summary = "Множественная загрузка",
             description = "Загружает до ${app.multiple-upload.max-batch-size} файлов. Только для администраторов")
     @ApiResponses({
@@ -81,6 +81,9 @@ public class FileController {
         return CommonResponse.success(results);
     }
 
+    /**
+     * Возвращает содержимое файла, доступного для скачивания.
+     */
     @Operation(summary = "Скачать файл", description = "Скачивает файл по уникальному имени")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Файл успешно скачан"),
@@ -103,6 +106,9 @@ public class FileController {
                 .body(resource);
     }
 
+    /**
+     * Удаляет файл с учётом прав текущего пользователя.
+     */
     @Operation(summary = "Удалить файл", description = "Удаляет файл по уникальному имени. Пользователи — только свои, админы — любые")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Файл удалён"),

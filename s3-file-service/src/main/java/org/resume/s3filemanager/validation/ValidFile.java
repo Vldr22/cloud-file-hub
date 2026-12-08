@@ -11,16 +11,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Аннотация для валидации загружаемых файлов.
- * <p>
- * Применяется к параметрам типа {@link MultipartFile} для проверки:
- * <ul>
- *   <li>Является ли тип файла разрешенным</li>
- *   <li>Соответствует ли реальная сигнатура заявленному типу</li>
- * </ul>
- * Обработка выполняется {@link FileValidator}.
- *
- * @see FileValidator
+ * Проверяет, разрешен ли тип загружаемого файла по расширению и содержимому.
  */
 @Target(ElementType.PARAMETER)
 @Retention(RetentionPolicy.RUNTIME)

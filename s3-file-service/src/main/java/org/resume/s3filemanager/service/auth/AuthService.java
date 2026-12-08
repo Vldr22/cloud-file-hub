@@ -25,7 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
- * Вход, регистрация, выход и данные текущего пользователя.
+ * Содержит сценарии входа, регистрации, выхода и чтения профиля пользователя.
  */
 @Slf4j
 @Service
@@ -40,17 +40,11 @@ public class AuthService {
     private final UserMapper userMapper;
 
     /**
-     * Выполняет вход пользователя в систему.
-     * <p>
-     * Проверяет учетные данные, генерирует JWT токен, сохраняет его
-     * в whitelist и устанавливает HTTP-only cookie для клиента.
+     * Проверяет учётные данные, сохраняет JWT в whitelist и устанавливает cookie.
      *
-     * @param request запрос с именем пользователя и паролем
-     * @param response HTTP ответ для установки cookie
-     * @return данные вошедшего пользователя
      * @throws UserNotFoundException если пользователь не найден
-     * @throws UserBlockedException если пользователь заблокирован
-     * @throws BadCredentialsException если учетные данные неверны
+     * @throws UserBlockedException если учётная запись заблокирована
+     * @throws BadCredentialsException если пароль неверен
      */
     public UserDetailsResponse login(LoginRequest request, HttpServletResponse response) {
         User user = verifyCredentials(request.username(), request.password());
@@ -70,19 +64,16 @@ public class AuthService {
     }
 
     /**
-     * Возвращает данные текущего пользователя.
+     * Возвращает профиль пользователя по имени.
      */
     public UserDetailsResponse getCurrentUser(String username) {
         return userMapper.toUserDetailsResponse(userService.findByUsername(username));
     }
 
     /**
-     * Регистрирует нового пользователя в системе.
-     * <p>
-     * Создает пользователя с ролью USER и статусом загрузки NOT_UPLOADED.
+     * Регистрирует пользователя и публикует событие аудита.
      *
-     * @param request запрос с именем пользователя и паролем
-     * @throws UserAlreadyExistsException если пользователь с таким именем уже существует
+     * @throws UserAlreadyExistsException если имя уже занято
      */
     @Auditable(operation = AuditOperation.REGISTER, resourceType = ResourceType.USER)
     public void register(RegisterRequest request) {
@@ -91,12 +82,7 @@ public class AuthService {
     }
 
     /**
-     * Выполняет выход пользователя из системы.
-     * <p>
-     * Удаляет JWT токен из whitelist'а и очищает cookie на клиенте.
-     *
-     * @param authenticatedUser пользователь текущего запроса
-     * @param response HTTP ответ для очистки cookie
+     * Удаляет JWT из whitelist и очищает cookie пользователя.
      */
     public void logout(AuthenticatedUser authenticatedUser, HttpServletResponse response) {
         String username = authenticatedUser.username();

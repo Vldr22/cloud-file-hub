@@ -15,6 +15,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * Публикует события аудита для методов, помеченных {@link Auditable}.
+ */
 @Slf4j
 @Aspect
 @Component
@@ -23,6 +26,9 @@ public class AuditAspect {
 
     private final AuditEventPublisher auditEventPublisher;
 
+    /**
+     * Публикует результат выполнения метода и повторно выбрасывает исходное исключение при ошибке.
+     */
     @Around("@annotation(org.resume.s3filemanager.audit.Auditable)")
     public Object auditOperation(ProceedingJoinPoint joinPoint) throws Throwable {
 
@@ -75,7 +81,7 @@ public class AuditAspect {
     }
 
     /**
-     * Идентификатор ресурса: имя файла, username из RegisterRequest или первый String параметр.
+     * Ищет идентификатор ресурса среди аргументов; если не находит, возвращает {@link SecurityConstants#UNKNOWN}.
      */
     private String extractResourceId(Object[] args) {
         for (Object arg : args) {

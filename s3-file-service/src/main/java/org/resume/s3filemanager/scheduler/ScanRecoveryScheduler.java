@@ -8,8 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Scheduler восстановления сканирования зависших файлов.
- * Интервал - app.scan-recovery.scheduler-interval-ms, в кластере работает один экземпляр (ShedLock).
+ * Запускает восстановление зависших сканирований с блокировкой ShedLock в кластере.
  */
 @Slf4j
 @Component
@@ -20,6 +19,9 @@ public class ScanRecoveryScheduler {
 
     private final ScanRecoveryService scanRecoveryService;
 
+    /**
+     * Запускает обработку файлов, зависших на антивирусном сканировании.
+     */
     @Scheduled(fixedDelayString = "${app.scan-recovery.scheduler-interval-ms}")
     @SchedulerLock(name = SHEDLOCK_NAME, lockAtMostFor = "${app.scan-recovery.lock-at-most-for}")
     public void recoverStuckFiles() {

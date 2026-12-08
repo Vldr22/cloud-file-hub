@@ -22,12 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * REST контроллер для аутентификации и авторизации пользователей.
- * <p>
- * Обрабатывает регистрацию, вход и выход пользователей из системы.
- * JWT токены передаются через HTTP-only cookie.
- *
- * @see AuthService
+ * Обрабатывает HTTP-запросы регистрации, входа и выхода пользователей.
  */
 @RestController
 @RequestMapping(ApiPaths.AUTH)
@@ -37,6 +32,9 @@ public class AuthController {
 
     private final AuthService authService;
 
+    /**
+     * Аутентифицирует пользователя и устанавливает cookie с токеном.
+     */
     @Operation(summary = "Войти в систему", description = "Проверяет данные и устанавливает JWT Token в cookie")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешный вход"),
@@ -49,6 +47,9 @@ public class AuthController {
         return CommonResponse.success(authService.login(request, response));
     }
 
+    /**
+     * Создаёт учётную запись пользователя.
+     */
     @Operation(summary = "Регистрация", description = "Создаёт нового пользователя с ролью USER")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Пользователь создан"),
@@ -63,6 +64,9 @@ public class AuthController {
         return CommonResponse.success(SuccessMessages.REGISTRATION_SUCCESS);
     }
 
+    /**
+     * Завершает сессию пользователя и очищает cookie с токеном.
+     */
     @Operation(summary = "Выйти из системы", description = "Удаляет токен из whitelist и очищает cookie")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешный выход"),

@@ -5,6 +5,9 @@ import org.resume.s3filemanager.constant.ErrorMessages;
 import org.resume.s3filemanager.exception.DuplicateFileException;
 import org.springframework.stereotype.Component;
 
+/**
+ * Преобразует ошибку дубликата в сообщение для пользователя.
+ */
 @Slf4j
 @Component
 public class DuplicateFileErrorStrategy implements ErrorResponseStrategy{

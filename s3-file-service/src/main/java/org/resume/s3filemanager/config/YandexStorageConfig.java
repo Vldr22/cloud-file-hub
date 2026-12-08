@@ -14,13 +14,7 @@ import software.amazon.awssdk.services.s3.S3Configuration;
 import java.net.URI;
 
 /**
- * Конфигурация S3 клиента для Yandex Object Storage.
- * <p>
- * Создает {@link S3Client} с настройками подключения к Yandex Cloud
- * через AWS SDK v2 с использованием S3-совместимого API.
- *
- * @see YandexStorageProperties
- * @see S3Client
+ * Создаёт S3-клиент для подключения к Yandex Object Storage.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -29,6 +23,9 @@ public class YandexStorageConfig {
 
     private final YandexStorageProperties properties;
 
+    /**
+     * Создаёт S3-клиент с параметрами подключения из настроек приложения.
+     */
     @Bean
     public S3Client yandexS3Client() {
         AwsBasicCredentials credentials = AwsBasicCredentials.create(
