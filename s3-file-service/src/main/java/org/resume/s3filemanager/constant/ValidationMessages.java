@@ -3,7 +3,7 @@ package org.resume.s3filemanager.constant;
 import lombok.experimental.UtilityClass;
 
 /**
- * Константы для сообщений связанных с валидацией
+ * Содержит сообщения об ошибках валидации.
  */
 @UtilityClass
 public class ValidationMessages {

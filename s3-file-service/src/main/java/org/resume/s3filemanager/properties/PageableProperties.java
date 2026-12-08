@@ -7,6 +7,9 @@ import lombok.Getter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+/**
+ * Содержит размеры страниц по умолчанию и верхний предел размера страницы.
+ */
 @Getter
 @Validated
 @AllArgsConstructor

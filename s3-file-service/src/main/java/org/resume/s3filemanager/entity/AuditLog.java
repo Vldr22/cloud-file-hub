@@ -11,6 +11,9 @@ import org.resume.s3filemanager.enums.CommonResponseStatus;
 
 import java.time.Instant;
 
+/**
+ * Хранит запись об операции аудита и контексте запроса.
+ */
 @Entity
 @Getter
 @Builder

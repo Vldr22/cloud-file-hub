@@ -7,12 +7,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 /**
- * Детектор реального типа файлов на основе Apache Tika.
- * <p>
- * Анализирует магические байты (file signature) для определения
- * фактического типа файла, защищая от подмены через переименование.
- *
- * @see Tika
+ * Определяет MIME-тип файла по содержимому с помощью Apache Tika.
  */
 @Slf4j
 @Component
@@ -22,11 +17,7 @@ public class TikaFileDetector {
     private final Tika tika;
 
     /**
-     * Определяет реальный MIME-тип файла по его содержимому.
-     *
-     * @param fileBytes содержимое файла
-     * @param fileName имя файла (используется как подсказка для Tika)
-     * @return определенный MIME-тип без параметров
+     * Возвращает MIME-тип без параметров, определенный по содержимому файла.
      */
     public String detectContentType(byte[] fileBytes, String fileName) {
         String detectedType = normalizeContentType(tika.detect(fileBytes, fileName));

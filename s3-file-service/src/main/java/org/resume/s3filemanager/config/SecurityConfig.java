@@ -23,7 +23,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Конфигурация Spring Security: stateless JWT в cookie, CORS и доступ по ролям.
+ * Настраивает stateless-аутентификацию по JWT-cookie, CORS и доступ к API по ролям.
  */
 @Configuration
 @EnableWebSecurity
@@ -35,11 +35,17 @@ public class SecurityConfig {
     private final SecurityExceptionHandler securityExceptionHandler;
     private final CorsProperties corsProperties;
 
+    /**
+     * Создаёт BCrypt-кодировщик паролей с strength 12.
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);
     }
 
+    /**
+     * Создаёт CORS-конфигурацию на основе свойств приложения.
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -53,6 +59,9 @@ public class SecurityConfig {
         return source;
     }
 
+    /**
+     * Настраивает stateless-фильтр безопасности и правила доступа к API.
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http

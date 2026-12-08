@@ -5,7 +5,7 @@ import org.resume.s3filemanager.dto.UserDetailsResponse;
 import org.resume.s3filemanager.entity.User;
 
 /**
- * Маппинг пользователя в DTO.
+ * Преобразует пользователя в DTO ответа.
  */
 @Mapper(config = MapStructConfig.class)
 public interface UserMapper {

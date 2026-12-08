@@ -15,10 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Сервис для проверки прав доступа к операциям с файлами.
- * <p>
- * Управляет разрешениями на загрузку и удаление файлов в зависимости от
- * роли пользователя и его статуса загрузки.
+ * Проверяет лимиты загрузки и права пользователя на удаление файлов.
  */
 @Slf4j
 @Service
@@ -28,13 +25,8 @@ public class FilePermissionService {
     private final UserRepository userRepository;
 
     /**
-     * Проверяет права пользователя на загрузку файла.
-     * <p>
-     * Пользователи со статусом UNLIMITED могут загружать неограниченно.
-     * Обычные пользователи могут загрузить только один файл.
+     * Разрешает загрузку для {@code UNLIMITED} и ещё не использовавших лимит пользователей.
      *
-     * @param authenticatedUser пользователь текущего запроса
-     * @return пользователь с подтвержденными правами
      * @throws FileUploadLimitException если пользователь уже загрузил файл
      * @throws UserNotFoundException если пользователь не найден
      */
@@ -56,14 +48,9 @@ public class FilePermissionService {
     }
 
     /**
-     * Проверяет права пользователя на удаление файла.
-     * <p>
-     * Обычные пользователи могут удалять только свои файлы.
-     * Администраторы могут удалять любые файлы.
+     * Разрешает удаление владельцу файла или администратору.
      *
-     * @param authenticatedUser пользователь текущего запроса
-     * @param file метаданные файла для проверки владения
-     * @throws FileAccessDeniedException если пользователь пытается удалить чужой файл
+     * @throws FileAccessDeniedException если пользователь не владеет файлом
      */
     public void checkDeletePermission(AuthenticatedUser authenticatedUser, FileMetadata file) {
         boolean isAdmin = authenticatedUser.role() == UserRole.ADMIN;
@@ -73,15 +60,9 @@ public class FilePermissionService {
             throw new FileAccessDeniedException();
         }
     }
-
-
     /**
-     * Помечает файл как загруженный для пользователя.
-     * <p>
-     * Обновляет статус пользователя с NOT_UPLOADED на FILE_UPLOADED.
-     * Пользователи со статусом UNLIMITED не изменяются.
-     *
-     * @param userId ID пользователя, перечитывается в текущей транзакции
+     * Атомарно занимает лимит загрузки под блокировкой строки пользователя.
+     * Пользователи со статусом {@code UNLIMITED} не изменяются.
      */
     @Transactional
     public void markFileUploaded(Long userId) {

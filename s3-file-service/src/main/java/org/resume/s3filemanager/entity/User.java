@@ -6,6 +6,9 @@ import org.resume.s3filemanager.enums.FileUploadStatus;
 import org.resume.s3filemanager.enums.UserRole;
 import org.resume.s3filemanager.enums.UserStatus;
 
+/**
+ * Хранит учётные данные пользователя, его роль и ограничения загрузки.
+ */
 @Entity
 @Getter
 @Setter

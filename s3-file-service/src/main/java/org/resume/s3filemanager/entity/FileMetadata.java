@@ -7,6 +7,9 @@ import org.resume.common.model.ScanStatus;
 
 import java.time.Instant;
 
+/**
+ * Хранит метаданные файла и состояние его антивирусной проверки.
+ */
 @Entity
 @Getter
 @Setter

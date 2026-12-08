@@ -20,10 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Сервис административных операций с файлами.
- * <p>
- * Предоставляет функционал просмотра файлов по статусу
- * и повторного сканирования.
+ * Выполняет административные операции со статусами и файлами.
  */
 @Slf4j
 @Service
@@ -35,17 +32,16 @@ public class AdminFileService {
     private final YandexStorageService yandexStorageService;
     private final FileMapper fileMapper;
 
+    /**
+     * Возвращает страницу файлов с указанным статусом сканирования.
+     */
     public Page<AdminFileResponse> findAllByScanStatus(ScanStatus scanStatus, Pageable pageable) {
         return fileMetadataRepository.findByScanStatusWithUser(scanStatus, pageable)
                 .map(fileMapper::toAdminFileResponse);
     }
 
     /**
-     * Повторно отправляет файл на сканирование.
-     * Доступно только для файлов со статусом ERROR.
-     *
-     * @param fileId ID файла
-     * @return обновлённая информация о файле
+     * Перезапускает сканирование файла в статусе {@code ERROR} и сбрасывает счётчик попыток.
      */
     @Transactional
     public AdminFileResponse retryScan(Long fileId) {
@@ -66,9 +62,7 @@ public class AdminFileService {
     }
 
     /**
-     * Возвращает статистику файлов по статусам сканирования.
-     *
-     * @return статистика по каждому статусу
+     * Возвращает количество файлов по статусам сканирования.
      */
     public FileStatsResponse getFileStats() {
         return FileStatsResponse.builder()
@@ -81,12 +75,9 @@ public class AdminFileService {
     }
 
     /**
-     * Удаляет все файлы с указанным статусом сканирования: сначала метаданные
-     * одной транзакцией БД, затем объекты из S3 вне транзакции.
-     * S3 delete идемпотентен: отсутствующий объект не ошибка.
-     * При сбое удаления из S3 в бакете остаётся сирота - фиксируется в логе.
+     * Удаляет метаданные и объекты S3 для файлов с указанным статусом.
+     * Ошибка удаления одного объекта логируется и не останавливает очистку остальных.
      *
-     * @param scanStatus статус для удаления
      * @return количество удалённых записей
      */
     public int deleteAllByScanStatus(ScanStatus scanStatus) {
@@ -99,7 +90,7 @@ public class AdminFileService {
     }
 
     /**
-     * Удаляет файлы из S3 по одному; сбой на файле не мешает очистке остальных.
+     * Удаляет объекты S3 по одному и продолжает после ошибки отдельного объекта.
      */
     private void deleteFromStorage(List<FileMetadata> files) {
         for (FileMetadata file : files) {

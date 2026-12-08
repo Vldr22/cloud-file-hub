@@ -6,9 +6,8 @@ import org.springframework.util.StringUtils;
 import java.util.UUID;
 
 /**
- * Генерирует уникальные ключи объектов в S3-хранилище.
- * Ключ строится из UUID и сохраняет расширение исходного файла,
- * при его отсутствии подставляется расширение по умолчанию.
+ * Создаёт уникальные ключи S3 на основе UUID, сохраняя расширение исходного файла.
+ * Если расширение отсутствует, используется {@code tmp}.
  */
 @Component
 public class S3KeyGenerator {
@@ -16,6 +15,9 @@ public class S3KeyGenerator {
     private static final String DEFAULT_EXTENSION = "tmp";
     private static final String EXTENSION_SEPARATOR = ".";
 
+    /**
+     * Возвращает UUID-ключ с расширением исходного файла.
+     */
     public String generate(String originalFilename) {
         return UUID.randomUUID() + EXTENSION_SEPARATOR + resolveExtension(originalFilename);
     }

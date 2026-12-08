@@ -7,6 +7,9 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 
+/**
+ * Результат антивирусной проверки файла для передачи между сервисами.
+ */
 @Data
 @Builder
 @NoArgsConstructor

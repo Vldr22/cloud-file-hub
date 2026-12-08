@@ -16,8 +16,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Восстановление сканирования зависших файлов: переотправляет событие через outbox,
- * а исчерпавшие лимит попыток переводит в ERROR.
+ * Возобновляет зависшие сканирования через outbox и переводит исчерпавшие лимит файлы в {@code ERROR}.
  */
 @Slf4j
 @Service
@@ -30,7 +29,7 @@ public class ScanRecoveryService {
     private final ScanRecoveryProperties scanRecoveryProperties;
 
     /**
-     * Возвращает зависшие файлы на сканирование одной транзакцией.
+     * Обрабатывает ограниченную пачку зависших файлов в одной транзакции.
      */
     @Transactional
     public void recoverStuckFiles() {

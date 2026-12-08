@@ -8,11 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Scheduler для обработки Outbox событий.
- * <p>
- * Периодически читает PENDING события и отправляет их в Kafka.
- * Интервал настраивается через app.outbox.scheduler-interval-ms.
- * При нескольких экземплярах приложения работает только один - ShedLock держит блокировку в таблице shedlock.
+ * Периодически передаёт ожидающие outbox-события в Kafka; ShedLock исключает параллельный запуск в кластере.
  */
 @Slf4j
 @Component
@@ -23,6 +19,9 @@ public class OutboxScheduler {
 
     private final OutboxService outboxService;
 
+    /**
+     * Запускает обработку ожидающих outbox-событий.
+     */
     @Scheduled(fixedDelayString = "${app.outbox.scheduler-interval-ms}")
     @SchedulerLock(name = SHEDLOCK_NAME, lockAtMostFor = "${app.outbox.lock-at-most-for}")
     public void processOutboxEvents() {

@@ -8,6 +8,9 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
+/**
+ * Содержит разрешённые origins, методы и заголовки для CORS.
+ */
 @Getter
 @Validated
 @RequiredArgsConstructor

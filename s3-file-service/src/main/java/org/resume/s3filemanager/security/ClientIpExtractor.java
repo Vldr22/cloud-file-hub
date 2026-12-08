@@ -5,20 +5,16 @@ import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Утилитарный класс для получения IP адреса клиента.
+ * Извлекает IP-адрес клиента из HTTP-запроса.
  */
 @Slf4j
 @UtilityClass
 public class ClientIpExtractor {
 
     /**
-     * Извлекает IP адрес клиента из HTTP запроса.
-     * <p>
-     * Доверяет только заголовку X-Real-IP, проставляемому Nginx.
-     * X-Forwarded-For намеренно игнорируется защищая от возможной подделки клиента IP.
+     * Доверяет только {@code X-Real-IP}, который перезаписывает Nginx; {@code X-Forwarded-For} игнорируется.
      *
-     * @param request HTTP запрос
-     * @return IP адрес клиента или null
+     * @return IP-адрес клиента или {@code null}, если запрос отсутствует
      */
     public static String extractClientIp(HttpServletRequest request) {
         if (request == null) {

@@ -11,7 +11,7 @@ import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
 
 /**
- * Настройки планировщика восстановления сканирования зависших файлов.
+ * Содержит пороги, лимиты и интервалы восстановления зависших сканирований.
  */
 @Getter
 @Validated

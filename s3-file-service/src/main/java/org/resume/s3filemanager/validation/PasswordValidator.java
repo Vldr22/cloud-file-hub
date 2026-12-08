@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Проверяет длину пароля в байтах UTF-8 под ограничение BCrypt.
- * null пропускается: за обязательность поля отвечает {@code @NotBlank}.
+ * Проверяет ограничение BCrypt по длине пароля в байтах UTF-8.
+ * Значение {@code null} пропускается, обязательность поля проверяется отдельно.
  */
 @Component
 public class PasswordValidator implements ConstraintValidator<ValidPassword, String> {

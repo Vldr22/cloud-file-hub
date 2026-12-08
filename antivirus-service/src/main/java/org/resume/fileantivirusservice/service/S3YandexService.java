@@ -13,6 +13,9 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.io.InputStream;
 
+/**
+ * Загружает файлы из Yandex Object Storage для антивирусной проверки.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -23,11 +26,7 @@ public class S3YandexService {
     private final YandexStorageProperties yandexStorageProperties;
 
     /**
-     * Скачивает файл из S3 по ключу.
-     *
-     * @param s3Key уникальный ключ файла в S3
-     * @return открытый InputStream с содержимым файла, закрывает вызывающий
-     * @throws S3DownloadException если произошла техническая ошибка
+     * Возвращает поток файла; закрыть его должен вызывающий код.
      */
     public InputStream downloadFile(String s3Key) {
         try {

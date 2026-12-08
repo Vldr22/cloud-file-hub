@@ -3,7 +3,7 @@ package org.resume.s3filemanager.constant;
 import lombok.experimental.UtilityClass;
 
 /**
- * Константы для MDC (Mapped Diagnostic Context) ключей.
+ * Содержит ключи MDC для контекста запроса.
  */
 @UtilityClass
 public class MdcConstants {

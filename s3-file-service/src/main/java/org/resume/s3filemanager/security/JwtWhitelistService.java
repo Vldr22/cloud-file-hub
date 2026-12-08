@@ -10,12 +10,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 
 /**
- * Сервис для управления whitelist'ом JWT токенов в Redis.
- * <p>
- * Обеспечивает возможность валидации токенов при выходе пользователя,
- * храня активные токены в Redis с автоматическим истечением по TTL.
- *
- * @see RedissonClient
+ * Хранит активный JWT пользователя в Redis до истечения TTL или выхода из системы.
  */
 @Slf4j
 @Service
@@ -25,11 +20,7 @@ public class JwtWhitelistService {
     private final RedissonClient redissonClient;
 
     /**
-     * Сохраняет JWT токен в whitelist с указанным временем жизни.
-     *
-     * @param username имя пользователя (ключ в Redis)
-     * @param token JWT токен для сохранения
-     * @param ttlSeconds время жизни токена в секундах
+     * Сохраняет текущий JWT пользователя в Redis с заданным TTL.
      */
     public void saveToken(String username, String token, long ttlSeconds) {
         RBucket<String> bucket = getTokenBucket(username);
@@ -38,14 +29,7 @@ public class JwtWhitelistService {
     }
 
     /**
-     * Проверяет валидность токена через whitelist.
-     * <p>
-     * Токен считается валидным, если он существует в Redis
-     * и совпадает с сохраненным значением.
-     *
-     * @param username имя пользователя
-     * @param token токен для проверки
-     * @return true если токен валиден, false в противном случае
+     * Считает токен действительным, только если он совпадает с сохранённым в Redis.
      */
     public boolean isValid(String username, String token) {
         String storedToken = getToken(username);
@@ -58,6 +42,9 @@ public class JwtWhitelistService {
         return isValid;
     }
 
+    /**
+     * Удаляет сохранённый токен пользователя при выходе из системы.
+     */
     public void deleteToken(String username) {
         RBucket<String> bucket = getTokenBucket(username);
         bucket.delete();

@@ -12,12 +12,18 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+/**
+ * Предоставляет запросы к пользователям и блокировку при конкурентном изменении.
+ */
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsername(String name);
 
     boolean existsByUsername(String username);
 
+    /**
+     * Загружает пользователя с блокировкой строки до завершения транзакции.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") Long userId);

@@ -11,9 +11,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 
 /**
- * Сервис для публикации событий аудита.
- * <p>
- * Добавляет контекст запроса к переданному актёру и публикует событие аудита.
+ * Создаёт события аудита с контекстом текущего запроса и публикует их.
  */
 @Slf4j
 @Service
@@ -23,7 +21,7 @@ public class AuditEventPublisher {
     private final ApplicationEventPublisher eventPublisher;
 
     /**
-     * Публикует событие аудита с идентификатором запроса и IP из MDC.
+     * Публикует событие аудита с request ID и IP из MDC.
      */
     public void publish(String actorUsername,
                         AuditOperation operation,

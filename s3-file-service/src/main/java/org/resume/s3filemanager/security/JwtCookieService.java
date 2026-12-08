@@ -14,10 +14,7 @@ import org.springframework.stereotype.Service;
 import java.util.Arrays;
 
 /**
- * Сервис для управления JWT токенами в HTTP cookie.
- * <p>
- * Обеспечивает установку, очистку и извлечение JWT токенов из HTTP-only cookie,
- * обеспечивая безопасную передачу токенов между клиентом и сервером.
+ * Устанавливает, очищает и извлекает JWT из cookie с HttpOnly и SameSite=Strict.
  */
 @Slf4j
 @Service
@@ -29,12 +26,7 @@ public class JwtCookieService {
     private final SecurityProperties securityProperties;
 
     /**
-     * Устанавливает JWT токен в HTTP-only cookie.
-     * <p>
-     * Cookie имеет атрибуты: HttpOnly, Secure (в production), SameSite=Strict.
-     *
-     * @param response HTTP ответ для установки cookie
-     * @param token JWT токен для сохранения
+     * Устанавливает cookie с токеном и сроком действия JWT; атрибут Secure задаётся настройкой.
      */
     public void setAuthCookie(HttpServletResponse response, String token) {
         ResponseCookie cookie = createCookie(token, jwtTokenService.getExpirationSeconds());
@@ -42,9 +34,7 @@ public class JwtCookieService {
     }
 
     /**
-     * Очищает JWT cookie, устанавливая maxAge в 0.
-     *
-     * @param response HTTP ответ для очистки cookie
+     * Очищает cookie, устанавливая срок её действия в ноль.
      */
     public void clearAuthCookie(HttpServletResponse response) {
         ResponseCookie cookie = createCookie("", 0);
@@ -52,10 +42,7 @@ public class JwtCookieService {
     }
 
     /**
-     * Извлекает JWT токен из HTTP cookie запроса.
-     *
-     * @param request HTTP запрос с cookie
-     * @return JWT токен или null, если cookie не найден
+     * Возвращает JWT из cookie или {@code null}, если cookie отсутствует.
      */
     public String extractToken(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
@@ -70,6 +57,9 @@ public class JwtCookieService {
                 .orElse(null);
     }
 
+    /**
+     * Создаёт cookie с защитными атрибутами и заданным сроком действия.
+     */
     private ResponseCookie createCookie(String value, long maxAge) {
         return ResponseCookie.from(SecurityConstants.COOKIE_NAME, value)
                 .httpOnly(true)

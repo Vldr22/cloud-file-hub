@@ -10,6 +10,9 @@ import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 
+/**
+ * Содержит лимиты обработки и параметры повторной доставки outbox-событий.
+ */
 @Getter
 @Validated
 @RequiredArgsConstructor

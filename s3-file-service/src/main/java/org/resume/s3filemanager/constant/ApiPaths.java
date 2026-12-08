@@ -3,7 +3,7 @@ package org.resume.s3filemanager.constant;
 import lombok.experimental.UtilityClass;
 
 /**
- * Базовые пути REST API.
+ * Содержит базовые пути REST API.
  */
 @UtilityClass
 public class ApiPaths {

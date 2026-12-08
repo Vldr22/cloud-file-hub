@@ -5,7 +5,7 @@ import jakarta.validation.ConstraintValidatorContext;
 import org.resume.s3filemanager.dto.AuditLogFilter;
 
 /**
- * Проверяет период фильтра: ошибка привязывается к полю to, чтобы попасть в ответ с именем поля.
+ * Проверяет порядок дат и связывает ошибку с полем {@code to}.
  */
 public class DateRangeValidator implements ConstraintValidator<ValidDateRange, AuditLogFilter> {
 
