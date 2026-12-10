@@ -65,18 +65,22 @@
 
 ## Тестирование
 
-Сервисный слой основного модуля `s3-file-service` покрыт unit и интеграционными тестами. JaCoCo собирает объединённый отчёт покрытия.
+Модули `s3-file-service` и `antivirus-service` содержат юнит-тесты на JUnit и Mockito, а также интеграционные тесты на Testcontainers. Maven Surefire запускает юнит-тесты, Maven Failsafe - интеграционные. Тесты `s3-file-service` используют PostgreSQL, Redis, Kafka и S3Mock. Тесты `antivirus-service` проверяют сканирование обычного файла и сигнатуры EICAR через ClamAV.
 
-* **Unit-тесты** — Mockito, запускаются через Maven Surefire
-* **Интеграционные тесты** — Testcontainers (PostgreSQL, Redis, Kafka, S3Mock), запускаются через Maven Failsafe
+Для локального прогона нужны JDK 21 и запущенный Docker.
+
 ```bash
-# Требования: JDK 21, Docker
-./mvnw verify -pl s3-file-service
+./mvnw clean verify
 ```
 
-![JaCoCo Coverage](docs/images/jacoco-screen.png)
+JaCoCo объединяет покрытие юнит- и интеграционных тестов в отдельный отчёт для каждого модуля.
 
-Отчёт генерируется в `target/site/jacoco-merged/`.
+| Модуль | Локальный отчёт | GitHub Pages |
+|---|---|---|
+| `s3-file-service` | `s3-file-service/target/site/jacoco/index.html` | [Отчёт s3-file-service](https://vldr22.github.io/cloud-file-hub/s3-file-service/index.html) |
+| `antivirus-service` | `antivirus-service/target/site/jacoco/index.html` | [Отчёт antivirus-service](https://vldr22.github.io/cloud-file-hub/antivirus-service/index.html) |
+
+Оба отчёта доступны в артефакте `jacoco-reports` на странице успешного прогона [GitHub Actions](https://github.com/Vldr22/cloud-file-hub/actions). Ссылки на GitHub Pages заработают после первой успешной публикации. Отчёты обновляются после успешного `verify` при пуше в `main`.
 
 ## Быстрый старт
 ```bash
@@ -92,9 +96,9 @@ docker compose -f docker-compose.dev.yml up -d --build
 - [x] Деплой на VPS
 - [x] CI/CD (GitHub Actions)
 - [x] Outbox pattern — гарантированная доставка событий в Kafka
+- [x] Presigned URL для скачивания файлов напрямую из S3
 - [ ] Вынести аутентификацию и авторизацию в отдельный сервис
 - [ ] Фронтенд через AI
-- [ ] Presigned URL для скачивания файлов напрямую из S3
 - [ ] Email-уведомления о результатах сканирования
 - [ ] Полнотекстовый поиск (Elasticsearch)
 
