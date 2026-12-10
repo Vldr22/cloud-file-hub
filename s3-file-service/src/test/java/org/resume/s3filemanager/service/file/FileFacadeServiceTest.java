@@ -13,7 +13,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.resume.common.model.ScanStatus;
 import org.resume.s3filemanager.constant.ErrorMessages;
 import org.resume.s3filemanager.constant.ValidationMessages;
-import org.resume.s3filemanager.dto.FileDownloadResponse;
 import org.resume.s3filemanager.dto.FileResponse;
 import org.resume.s3filemanager.dto.MultipleUploadResponse;
 import org.resume.s3filemanager.entity.FileMetadata;
@@ -34,6 +33,7 @@ import org.resume.s3filemanager.validation.TikaFileDetector;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 
@@ -330,31 +330,26 @@ class FileFacadeServiceTest {
         assertThat(results.get(1).status()).isEqualTo(CommonResponseStatus.SUCCESS);
     }
 
-    // downloadFile
+    // createDownloadLink
 
     @Test
-    @DisplayName("Возвращает байты файла и закодированное имя при успешном скачивании")
-    void shouldReturnFileContent_whenFileExistsInStorage() {
+    @DisplayName("Возвращает ссылку для проверенного файла с исходным именем")
+    void createDownloadLink_shouldReturnLink_whenFileIsClean() {
         //given
-        byte[] content = FAKER.lorem().characters(20).getBytes();
         String uniqueName = FAKER.internet().uuid() + ".pdf";
-        FileMetadata metadata = buildFileMetadataWithName("example.pdf");
+        String originalName = "Отчёт 2026.pdf";
+        URI link = URI.create("https://storage.example/test-bucket/" + uniqueName + "?signature=test");
+        FileMetadata metadata = buildFileMetadataWithName(originalName);
         metadata.setScanStatus(ScanStatus.CLEAN);
 
-        when(fileStorageService.downloadFileYandexS3(uniqueName)).thenReturn(content);
+        when(fileStorageService.createDownloadLink(uniqueName, originalName)).thenReturn(link);
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(metadata);
 
         //when
-        FileDownloadResponse response = fileFacadeService.downloadFile(uniqueName);
+        URI result = fileFacadeService.createDownloadLink(uniqueName);
 
         //then
-        assertThat(response.getContent()).isEqualTo(content);
-        assertThat(response.getContentType()).isEqualTo("application/pdf");
-        assertThat(response.getSize()).isEqualTo(content.length);
-        assertThat(response.getFileName()).doesNotContain(" ");
-
-        verify(fileStorageService).downloadFileYandexS3(uniqueName);
-        verify(fileMetadataService).findByUniqueName(uniqueName);
+        assertThat(result).isEqualTo(link);
     }
 
     @Test
@@ -367,25 +362,25 @@ class FileFacadeServiceTest {
                 .thenThrow(new FileNotFoundException(uniqueName));
 
         //when //then
-        assertThatThrownBy(() -> fileFacadeService.downloadFile(uniqueName))
+        assertThatThrownBy(() -> fileFacadeService.createDownloadLink(uniqueName))
                 .isInstanceOf(FileNotFoundException.class);
+        verifyNoInteractions(fileStorageService);
     }
 
     @Test
-    @DisplayName("Бросает FileNotFoundException, когда файл есть в БД, но отсутствует в S3")
-    void shouldThrowFileNotFoundException_whenFileNotInS3() {
+    @DisplayName("Передаёт ошибку генерации ссылки")
+    void createDownloadLink_shouldPropagateError_whenSigningFails() {
         //given
         String uniqueName = FAKER.internet().uuid() + ".pdf";
         FileMetadata metadata = buildFileMetadataWithName("example.pdf");
         metadata.setScanStatus(ScanStatus.CLEAN);
 
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(metadata);
-        when(fileStorageService.downloadFileYandexS3(uniqueName))
-                .thenThrow(new FileNotFoundException(uniqueName));
+        S3YandexException error = new S3YandexException(new IllegalStateException("Ошибка подписи"), uniqueName);
+        when(fileStorageService.createDownloadLink(uniqueName, metadata.getOriginalName())).thenThrow(error);
 
         //when //then
-        assertThatThrownBy(() -> fileFacadeService.downloadFile(uniqueName))
-                .isInstanceOf(FileNotFoundException.class);
+        assertThatThrownBy(() -> fileFacadeService.createDownloadLink(uniqueName)).isSameAs(error);
     }
 
     @Test
@@ -398,7 +393,7 @@ class FileFacadeServiceTest {
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(metadata);
 
         //when //then
-        assertThatThrownBy(() -> fileFacadeService.downloadFile(uniqueName))
+        assertThatThrownBy(() -> fileFacadeService.createDownloadLink(uniqueName))
                 .isInstanceOf(FileNotAvailableException.class);
 
         verifyNoInteractions(fileStorageService);
@@ -421,7 +416,7 @@ class FileFacadeServiceTest {
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(metadata);
 
         //when //then
-        assertThatThrownBy(() -> fileFacadeService.downloadFile(uniqueName))
+        assertThatThrownBy(() -> fileFacadeService.createDownloadLink(uniqueName))
                 .isInstanceOf(FileNotFoundException.class);
 
         verifyNoInteractions(fileStorageService);

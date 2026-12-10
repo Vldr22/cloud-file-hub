@@ -1003,13 +1003,21 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CommonResponseVoid"
-        "200":
-          description: Файл успешно скачан
-          content:
-            '*/*':
+        "302":
+          description: Перенаправление на временную ссылку
+          headers:
+            Location:
+              description: Подписанная ссылка на скачивание
+              required: true
               schema:
                 type: string
-                format: binary
+                format: uri
+            Cache-Control:
+              description: Запрещает кеширование ответа с временной ссылкой
+              schema:
+                type: string
+                enum:
+                - no-store
       security: []
     delete:
       tags:

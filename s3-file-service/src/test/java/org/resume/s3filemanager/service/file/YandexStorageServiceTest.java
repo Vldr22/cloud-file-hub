@@ -9,9 +9,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.resume.common.properties.YandexStorageProperties;
 import org.resume.s3filemanager.exception.S3YandexException;
+import org.resume.s3filemanager.properties.FileDownloadProperties;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,6 +30,12 @@ class YandexStorageServiceTest {
 
     @Mock
     private S3Client yandexS3Client;
+
+    @Mock
+    private S3Presigner yandexS3Presigner;
+
+    @Mock
+    private FileDownloadProperties downloadProperties;
 
     @Mock
     private YandexStorageProperties properties;
@@ -57,14 +69,17 @@ class YandexStorageServiceTest {
     }
 
     /**
-     * Проверяет что при ошибке S3 во время скачивания бросается {@link S3YandexException}.
+     * Проверяет преобразование ошибки при подписи ссылки.
      */
     @Test
-    void shouldThrowS3YandexException_whenDownloadFails() {
-        when(yandexS3Client.getObject(any(GetObjectRequest.class)))
-                .thenThrow(S3Exception.builder().message("S3 error").build());
+    void createDownloadLink_shouldThrowS3YandexException_whenSigningFails() {
+        //given
+        when(downloadProperties.getLinkTtl()).thenReturn(Duration.ofMinutes(1));
+        when(yandexS3Presigner.presignGetObject(any(GetObjectPresignRequest.class)))
+                .thenThrow(SdkClientException.create("Signing error"));
 
-        assertThatThrownBy(() -> storageService.downloadFileYandexS3(fileName))
+        //when //then
+        assertThatThrownBy(() -> storageService.createDownloadLink(fileName, "document.txt"))
                 .isInstanceOf(S3YandexException.class);
     }
 

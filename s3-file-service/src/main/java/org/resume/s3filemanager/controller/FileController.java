@@ -2,6 +2,8 @@ package org.resume.s3filemanager.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -9,14 +11,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.resume.s3filemanager.constant.ApiPaths;
 import org.resume.s3filemanager.dto.CommonResponse;
-import org.resume.s3filemanager.dto.FileDownloadResponse;
 import org.resume.s3filemanager.dto.FileResponse;
 import org.resume.s3filemanager.dto.MultipleUploadResponse;
 import org.resume.s3filemanager.security.AuthenticatedUser;
 import org.resume.s3filemanager.service.file.FileFacadeService;
 import org.resume.s3filemanager.validation.ValidBatchSize;
 import org.resume.s3filemanager.validation.ValidFile;
-import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -82,28 +84,26 @@ public class FileController {
     }
 
     /**
-     * Возвращает содержимое файла, доступного для скачивания.
+     * Перенаправляет на подписанную ссылку для скачивания файла.
      */
-    @Operation(summary = "Скачать файл", description = "Скачивает файл по уникальному имени")
+    @Operation(summary = "Скачать файл", description = "Перенаправляет на скачивание из S3 по временной ссылке")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Файл успешно скачан"),
+            @ApiResponse(responseCode = "302", description = "Перенаправление на временную ссылку",
+                    headers = @Header(name = HttpHeaders.LOCATION, description = "Подписанная ссылка на скачивание",
+                            schema = @Schema(type = "string", format = "uri"))),
             @ApiResponse(responseCode = "404", description = "Файл не найден"),
             @ApiResponse(responseCode = "409", description = "Файл не прошёл антивирусную проверку"),
-            @ApiResponse(responseCode = "500", description = "Ошибка S3")
+            @ApiResponse(responseCode = "500", description = "Не удалось создать ссылку на скачивание")
     })
     @SecurityRequirements
     @GetMapping("/{uniqueName}")
-    public ResponseEntity<ByteArrayResource> download(
+    public ResponseEntity<Void> download(
             @Parameter(description = "Уникальное имя файла", example = "212d7ce9-8451-4c4d-881e-d198593aa518.png")
             @PathVariable String uniqueName) {
-        FileDownloadResponse response = fileFacadeService.downloadFile(uniqueName);
-        ByteArrayResource resource = new ByteArrayResource(response.getContent());
-        return ResponseEntity
-                .ok()
-                .contentLength(response.getSize())
-                .header("Content-Type", response.getContentType())
-                .header("Content-Disposition", "attachment; filename*=UTF-8''" + response.getFileName())
-                .body(resource);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(fileFacadeService.createDownloadLink(uniqueName))
+                .cacheControl(CacheControl.noStore())
+                .build();
     }
 
     /**
