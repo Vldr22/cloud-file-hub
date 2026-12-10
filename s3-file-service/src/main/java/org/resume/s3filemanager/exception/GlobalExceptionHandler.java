@@ -30,20 +30,10 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import java.util.Objects;
 
 /**
- * Глобальный обработчик исключений для REST API.
- * <p>
- * Перехватывает исключения из всех контроллеров и преобразует их
- * в унифицированный формат ответа {@link CommonResponse} с ProblemDetail.
- * <p>
- * Обрабатывает:
- * <ul>
- *   <li>Бизнес-исключения (DuplicateFile, UserNotFound, и т.д.)</li>
- *   <li>Технические исключения (S3, FileRead)</li>
- *   <li>Framework исключения (Validation, Security, Database)</li>
- * </ul>
+ * Преобразует прикладные и Spring-исключения в ответы API на основе {@link CommonResponse}
+ * и {@link ProblemDetail}.
  *
- * @see CommonResponse
- * @see ProblemDetail
+ * <p>Для каждого типа ошибки задаёт HTTP-статус и подходящее клиенту описание.
  */
 @Slf4j
 @RestControllerAdvice
@@ -232,16 +222,7 @@ public class GlobalExceptionHandler {
     public CommonResponse<Void> handleDataIntegrityViolation(DataIntegrityViolationException e) {
         log.error("Data integrity violation: {}", e.getMessage(), e);
 
-        String message = ErrorMessages.DATA_INTEGRITY_GENERIC;
-        if (e.getMessage() != null) {
-            if (e.getMessage().contains("unique") || e.getMessage().contains("duplicate")) {
-                message = ErrorMessages.DATA_INTEGRITY_UNIQUE;
-            } else if (e.getMessage().contains("foreign key")) {
-                message = ErrorMessages.DATA_INTEGRITY_FK;
-            }
-        }
-
-        return createErrorResponse(HttpStatus.CONFLICT, message);
+        return createErrorResponse(HttpStatus.CONFLICT, ErrorMessages.DATA_INTEGRITY_GENERIC);
     }
 
     // === S3 ===

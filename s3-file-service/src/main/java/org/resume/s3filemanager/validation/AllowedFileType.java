@@ -6,10 +6,7 @@ import lombok.RequiredArgsConstructor;
 import java.util.Arrays;
 
 /**
- * Перечисление разрешенных типов файлов для загрузки.
- * <p>
- * Содержит MIME-типы и расширения файлов, организованные по категориям:
- * документы, изображения, видео, аудио, архивы и текстовые файлы.
+ * Разрешенные сочетания расширений и MIME-типов файлов.
  */
 @Getter
 @RequiredArgsConstructor
@@ -57,7 +54,7 @@ public enum AllowedFileType {
     private final String extension;
 
     /**
-     * Проверяет, есть ли расширение (без точки) в списке разрешенных.
+     * Проверяет, разрешено ли расширение файла без точки.
      */
     public static boolean isExtensionAllowed(String extension) {
         return Arrays.stream(values())
@@ -65,13 +62,7 @@ public enum AllowedFileType {
     }
 
     /**
-     * Проверяет, разрешен ли файл с указанным расширением и MIME-типом.
-     * <p>
-     * Оба параметра должны совпадать с одной из комбинаций в enum.
-     *
-     * @param extension расширение файла (без точки)
-     * @param contentType MIME-тип файла
-     * @return true если комбинация разрешена, false в противном случае
+     * Проверяет, разрешено ли сочетание расширения и MIME-типа.
      */
     public static boolean isAllowed(String extension, String contentType) {
         return Arrays.stream(values())

@@ -26,7 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("FilePaginationService — постраничный список файлов")
+@DisplayName("FilePaginationService - постраничный список файлов")
 class FilePaginationServiceTest {
 
     private static final Faker FAKER = new Faker();
@@ -41,11 +41,10 @@ class FilePaginationServiceTest {
     @InjectMocks
     private FilePaginationService filePaginationService;
 
-    /**
-     * Страница с файлами: DTO содержит правильные поля и размер в байтах.
-     */
     @Test
-    void shouldReturnPageWithCorrectDto_whenFilesExist() {
+    @DisplayName("paginate - возвращает страницу проверенных файлов с именами и размером в байтах")
+    void paginate_shouldReturnMappedPage_whenCleanFilesAreFound() {
+        // given
         FileMetadata file = FileMetadata.builder()
                 .originalName(FAKER.file().fileName())
                 .uniqueName(FAKER.internet().uuid() + ".pdf")
@@ -53,38 +52,40 @@ class FilePaginationServiceTest {
                 .build();
 
         Pageable pageable = PageRequest.of(0, 10);
-        when(fileMetadataRepository.findByScanStatusOrderByUploadedAtDesc(ScanStatus.CLEAN, pageable))
+        when(fileMetadataRepository.findByScanStatusWithUser(ScanStatus.CLEAN, pageable))
                 .thenReturn(new PageImpl<>(List.of(file)));
 
+        // when
         Page<FileResponse> result = filePaginationService.paginate(pageable);
 
+        // then
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().getFirst().fileName()).isEqualTo(file.getOriginalName());
         assertThat(result.getContent().getFirst().uniqueName()).isEqualTo(file.getUniqueName());
         assertThat(result.getContent().getFirst().fileSize()).isEqualTo(SIZE_BYTES);
 
-        verify(fileMetadataRepository).findByScanStatusOrderByUploadedAtDesc(ScanStatus.CLEAN, pageable);
+        verify(fileMetadataRepository).findByScanStatusWithUser(ScanStatus.CLEAN, pageable);
     }
 
-    /**
-     * Пустая страница: возвращаем пустой Page без ошибок.
-     */
     @Test
-    void shouldReturnEmptyPage_whenNoFilesExist() {
+    @DisplayName("paginate - возвращает пустую страницу при отсутствии проверенных файлов")
+    void paginate_shouldReturnEmptyPage_whenNoCleanFilesAreFound() {
+        // given
         Pageable pageable = PageRequest.of(0, 10);
-        when(fileMetadataRepository.findByScanStatusOrderByUploadedAtDesc(ScanStatus.CLEAN, pageable))
+        when(fileMetadataRepository.findByScanStatusWithUser(ScanStatus.CLEAN, pageable))
                 .thenReturn(Page.empty());
 
+        // when
         Page<FileResponse> result = filePaginationService.paginate(pageable);
 
+        // then
         assertThat(result.getContent()).isEmpty();
     }
 
-    /**
-     * Файлы пользователя возвращаются с любым статусом проверки.
-     */
     @Test
-    void shouldReturnUserFiles_withAnyScanStatus() {
+    @DisplayName("findUserFiles - возвращает файл пользователя со статусом ERROR")
+    void findUserFiles_shouldIncludeFile_whenScanStatusIsError() {
+        // given
         String username = FAKER.name().username();
         FileMetadata file = FileMetadata.builder()
                 .originalName(FAKER.file().fileName())
@@ -94,11 +95,13 @@ class FilePaginationServiceTest {
                 .build();
 
         Pageable pageable = PageRequest.of(0, 10);
-        when(fileMetadataRepository.findByUserUsernameOrderByUploadedAtDesc(username, pageable))
+        when(fileMetadataRepository.findByUsernameWithUser(username, pageable))
                 .thenReturn(new PageImpl<>(List.of(file)));
 
+        // when
         Page<FileResponse> result = filePaginationService.findUserFiles(username, pageable);
 
+        // then
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().getFirst().scanStatus()).isEqualTo(ScanStatus.ERROR);
     }

@@ -10,7 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 /**
- * Сервис для постраничного получения списков файлов.
+ * Возвращает постраничные списки файлов для публичного каталога и пользователя.
  */
 @Service
 @RequiredArgsConstructor
@@ -20,25 +20,18 @@ public class FilePaginationService {
     private final FileMapper fileMapper;
 
     /**
-     * Возвращает постраничный список файлов с метаданными.
-     *
-     * @param pageable параметры пагинации (номер страницы, размер, сортировка)
-     * @return страница с информацией о файлах
+     * Возвращает страницу файлов, прошедших проверку и доступных для скачивания.
      */
     public Page<FileResponse> paginate(Pageable pageable) {
-        return fileMetadataRepository.findByScanStatusOrderByUploadedAtDesc(ScanStatus.CLEAN, pageable)
+        return fileMetadataRepository.findByScanStatusWithUser(ScanStatus.CLEAN, pageable)
                 .map(fileMapper::toFileResponse);
     }
 
     /**
-     * Возвращает файлы пользователя с любым статусом проверки.
-     *
-     * @param username имя пользователя
-     * @param pageable параметры пагинации
-     * @return страница с файлами пользователя
+     * Возвращает страницу файлов пользователя независимо от статуса проверки.
      */
     public Page<FileResponse> findUserFiles(String username, Pageable pageable) {
-        return fileMetadataRepository.findByUserUsernameOrderByUploadedAtDesc(username, pageable)
+        return fileMetadataRepository.findByUsernameWithUser(username, pageable)
                 .map(fileMapper::toFileResponse);
     }
 }

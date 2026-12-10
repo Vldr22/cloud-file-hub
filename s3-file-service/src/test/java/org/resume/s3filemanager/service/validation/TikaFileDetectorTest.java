@@ -8,7 +8,7 @@ import org.resume.s3filemanager.validation.TikaFileDetector;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DisplayName("TikaFileDetector — определение реального типа файла по сигнатуре")
+@DisplayName("TikaFileDetector - определение реального типа файла по сигнатуре")
 class TikaFileDetectorTest {
 
 
@@ -22,35 +22,33 @@ class TikaFileDetectorTest {
         tikaFileDetector = new TikaFileDetector(new Tika());
     }
 
-    // detectContentType
-
-    /**
-     * Tika читает магические байты PDF и возвращает корректный MIME-тип.
-     */
     @Test
-    void shouldDetectPdf_byMagicBytes() {
+    @DisplayName("detectContentType - определяет MIME-тип PDF по сигнатуре")
+    void detectContentType_shouldReturnPdfMimeType_whenBytesHavePdfSignature() {
+        // given / when
         String detected = tikaFileDetector.detectContentType(PDF_MAGIC_BYTES, "document.pdf");
 
+        // then
         assertThat(detected).isEqualTo("application/pdf");
     }
 
-    /**
-     * Tika читает магические байты PNG и возвращает корректный MIME-тип.
-     */
     @Test
-    void shouldDetectPng_byMagicBytes() {
+    @DisplayName("detectContentType - определяет MIME-тип PNG по сигнатуре")
+    void detectContentType_shouldReturnPngMimeType_whenBytesHavePngSignature() {
+        // given / when
         String detected = tikaFileDetector.detectContentType(PNG_MAGIC_BYTES, "image.png");
 
+        // then
         assertThat(detected).isEqualTo("image/png");
     }
 
-    /**
-     * PNG байты в файле с расширением .pdf - Tika определяет реальный тип по сигнатуре, а не по имени.
-     */
     @Test
-    void shouldDetectPng_whenPngBytesHavePdfExtension() {
+    @DisplayName("detectContentType - определяет MIME-тип PNG при расширении PDF")
+    void detectContentType_shouldReturnPngMimeType_whenPngHasPdfExtension() {
+        // given / when
         String detected = tikaFileDetector.detectContentType(PNG_MAGIC_BYTES, "document.pdf");
 
+        // then
         assertThat(detected).isEqualTo("image/png");
     }
 }

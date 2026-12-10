@@ -12,7 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.Optional;
 
 /**
- * Проверяет количество файлов в пакетной загрузке: не пусто и не превышает лимит.
+ * Проверяет, что пакет файлов не пуст и не превышает настроенный лимит.
  */
 @Component
 @RequiredArgsConstructor
@@ -28,7 +28,7 @@ public class FileBatchValidator implements ConstraintValidator<ValidBatchSize, M
     }
 
     /**
-     * Возвращает сообщение об ошибке, если файлов нет или превышен лимит батча.
+     * Возвращает ошибку, если пакет пуст или превышает настроенный лимит.
      */
     private Optional<String> validateBatch(MultipartFile[] files) {
 

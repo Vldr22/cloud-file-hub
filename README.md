@@ -1,5 +1,5 @@
 ![Java](https://img.shields.io/badge/Java-21-orange)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.4-brightgreen)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen)
 ![Maven](https://img.shields.io/badge/Maven-4.0.0-blue)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-003153)
 ![Redis](https://img.shields.io/badge/Redis-7-7B001C)
@@ -14,7 +14,6 @@
 ![CI](https://github.com/Vldr22/cloud-file-hub/actions/workflows/ci.yml/badge.svg?style=flat-square)
 
 # CloudFileHub
-> 🚀 **Live demo:** https://cloudfilehub.duckdns.org/swagger-ui/index.html
 
 Файловый хостинг на S3 с JWT-аутентификацией, ролевой моделью и асинхронным антивирусным сканированием.
 
@@ -43,11 +42,6 @@
 
 Ограничения: файл до 30MB, тип проверяется по сигнатуре содержимого, rate limiting на Nginx (`auth` 5r/min, `upload` 2r/s, `api` 10r/s).
 
-**Доступ:**
-- API: https://cloudfilehub.duckdns.org/api/v1/home
-- Swagger UI: https://cloudfilehub.duckdns.org/swagger-ui/index.html
-- Kafka UI: https://cloudfilehub.duckdns.org/kafka-ui/
-
 ## API
 
 | Метод | Путь | Описание |
@@ -64,29 +58,33 @@
 | `DELETE` | `/api/v1/files/{uniqueName}` | удаление своего файла, ADMIN удаляет любой |
 | `*` | `/api/v1/admin/**` | пользователи, аудит-логи, статистика файлов, повторное сканирование и DLT |
 
-Полная спецификация: [docs/openapi.yaml](docs/openapi.yaml). Это снимок, deploy-версия доступна в [Swagger UI](https://cloudfilehub.duckdns.org/swagger-ui/index.html).
+Снимок спецификации API хранится в [docs/openapi.yaml](docs/openapi.yaml).
 
 ## Тестирование
 
-Сервисный слой основного модуля `s3-file-service` покрыт unit и интеграционными тестами. JaCoCo собирает объединённый отчёт покрытия.
+Модули `s3-file-service` и `antivirus-service` содержат юнит-тесты на JUnit и Mockito, а также интеграционные тесты на Testcontainers. Maven Surefire запускает юнит-тесты, Maven Failsafe - интеграционные. Тесты `s3-file-service` используют PostgreSQL, Redis, Kafka и S3Mock. Тесты `antivirus-service` проверяют сканирование обычного файла и сигнатуры EICAR через ClamAV.
 
-* **Unit-тесты** — Mockito, запускаются через Maven Surefire
-* **Интеграционные тесты** — Testcontainers (PostgreSQL, Redis, Kafka, S3Mock), запускаются через Maven Failsafe
+Для локального прогона нужны JDK 21 и запущенный Docker.
+
 ```bash
-# Требования: JDK 21, Docker
-./mvnw verify -pl s3-file-service
+./mvnw clean verify
 ```
 
-![JaCoCo Coverage](docs/images/jacoco-screen.png)
+JaCoCo объединяет покрытие юнит- и интеграционных тестов в отдельный отчёт для каждого модуля.
 
-Отчёт генерируется в `target/site/jacoco-merged/`.
+| Модуль | Локальный отчёт | GitHub Pages |
+|---|---|---|
+| `s3-file-service` | `s3-file-service/target/site/jacoco/index.html` | [Отчёт s3-file-service](https://vldr22.github.io/cloud-file-hub/s3-file-service/index.html) |
+| `antivirus-service` | `antivirus-service/target/site/jacoco/index.html` | [Отчёт antivirus-service](https://vldr22.github.io/cloud-file-hub/antivirus-service/index.html) |
+
+Оба отчёта доступны в артефакте `jacoco-reports` на странице успешного прогона [GitHub Actions](https://github.com/Vldr22/cloud-file-hub/actions). Ссылки на GitHub Pages заработают после первой успешной публикации. Отчёты обновляются после успешного `verify` при пуше в `main`.
 
 ## Быстрый старт
 ```bash
 git clone https://github.com/Vldr22/cloud-file-hub.git
 cd cloud-file-hub
-cp .env.example .env                # заполнить переменные окружения
-./scripts/docker-build-and-logs.sh  # 1) Собрать, 2) Поднять
+cp .env.example .env # заполнить переменные окружения
+docker compose -f docker-compose.dev.yml up -d --build
 ```
 
 ## Roadmap
@@ -95,9 +93,9 @@ cp .env.example .env                # заполнить переменные о
 - [x] Деплой на VPS
 - [x] CI/CD (GitHub Actions)
 - [x] Outbox pattern — гарантированная доставка событий в Kafka
+- [x] Presigned URL для скачивания файлов напрямую из S3
 - [ ] Вынести аутентификацию и авторизацию в отдельный сервис
 - [ ] Фронтенд через AI
-- [ ] Presigned URL для скачивания файлов напрямую из S3
 - [ ] Email-уведомления о результатах сканирования
 - [ ] Полнотекстовый поиск (Elasticsearch)
 

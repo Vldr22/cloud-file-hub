@@ -3,6 +3,9 @@ package org.resume.s3filemanager.exception;
 import lombok.Getter;
 import org.resume.s3filemanager.constant.ErrorMessages;
 
+/**
+ * Сигнализирует, что заблокированный пользователь попытался войти.
+ */
 @Getter
 public class UserBlockedException extends RuntimeException {
 

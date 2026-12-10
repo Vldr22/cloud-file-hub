@@ -1,6 +1,7 @@
 package org.resume.s3filemanager.service.admin;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.resume.s3filemanager.dto.UserDetailsResponse;
 import org.resume.s3filemanager.entity.User;
 import org.resume.s3filemanager.enums.FileUploadStatus;
@@ -8,26 +9,28 @@ import org.resume.s3filemanager.enums.UserStatus;
 import org.resume.s3filemanager.mapper.UserMapper;
 import org.resume.s3filemanager.security.JwtWhitelistService;
 import org.resume.s3filemanager.service.auth.UserService;
+import org.resume.s3filemanager.service.file.YandexStorageService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /**
- * Сервис административных операций с пользователями.
+ * Управляет пользователями и их доступом в административных сценариях.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminUserService {
 
     private final UserService userService;
     private final JwtWhitelistService jwtWhitelistService;
+    private final YandexStorageService yandexStorageService;
     private final UserMapper userMapper;
 
     /**
-     * Возвращает список всех пользователей.
-     *
-     * @param pageable параметры пагинации
-     * @return страница с информацией о пользователях
+     * Возвращает страницу пользователей.
      */
     public Page<UserDetailsResponse> getUsers(Pageable pageable) {
         return userService.findAll(pageable)
@@ -35,12 +38,7 @@ public class AdminUserService {
     }
 
     /**
-     * Изменяет статус пользователя (ACTIVE/BLOCKED).
-     * При блокировке инвалидирует JWT токен.
-     *
-     * @param userId ID пользователя
-     * @param status новый статус
-     * @return обновлённая информация о пользователе
+     * Изменяет статус пользователя и удаляет его JWT из whitelist при блокировке.
      */
     public UserDetailsResponse changeStatus(Long userId, UserStatus status) {
         User user = userService.findById(userId);
@@ -54,27 +52,31 @@ public class AdminUserService {
     }
 
     /**
-     * Изменяет статус загрузки файлов пользователя.
-     *
-     * @param userId ID пользователя
-     * @param uploadStatus новый статус (UNLIMITED, NOT_UPLOADED, FILE_UPLOADED)
-     * @return обновлённая информация о пользователе
+     * Изменяет разрешённый режим загрузки файлов пользователя.
      */
     public UserDetailsResponse changeFileUploadStatus(Long userId, FileUploadStatus uploadStatus) {
         User user = userService.findById(userId);
-        userService.updateStatus(user, uploadStatus);
+        userService.overrideUploadStatus(user, uploadStatus);
         return userMapper.toUserDetailsResponse(user);
     }
 
     /**
-     * Удаляет пользователя из системы.
-     * Предварительно инвалидирует JWT токен.
-     *
-     * @param userId ID пользователя
+     * Инвалидирует JWT, удаляет пользователя и метаданные, затем очищает S3 вне транзакции.
+     * При сбое очистки объект остаётся в бакете, но недоступен через API.
      */
     public void deleteUser(Long userId) {
         User user = userService.findById(userId);
         jwtWhitelistService.deleteToken(user.getUsername());
-        userService.delete(user);
+
+        List<String> s3Keys = userService.deleteWithFiles(user);
+        s3Keys.forEach(this::deleteFromStorage);
+    }
+
+    private void deleteFromStorage(String uniqueName) {
+        try {
+            yandexStorageService.deleteFileYandexS3(uniqueName);
+        } catch (Exception e) {
+            log.error("User deleted but S3 cleanup failed, orphan object left: uniqueName={}", uniqueName, e);
+        }
     }
 }

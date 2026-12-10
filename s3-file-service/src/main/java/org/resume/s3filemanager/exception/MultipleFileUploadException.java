@@ -7,6 +7,9 @@ import org.resume.s3filemanager.dto.MultipleUploadResponse;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Сигнализирует, что не удалось загрузить ни один файл, и хранит результаты по каждому файлу.
+ */
 @Getter
 public class MultipleFileUploadException extends RuntimeException {
 

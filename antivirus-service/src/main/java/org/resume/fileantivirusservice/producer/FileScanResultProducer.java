@@ -18,10 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Producer для отправки результатов сканирования файлов в Kafka.
- * <p>
- * Отправляет результаты в топик file-scan-results для последующей
- * обработки в s3-file-service (обновление статуса файла в БД).
+ * Отправляет результаты проверки в Kafka и ограничивает ожидание подтверждения отправки.
  */
 @Slf4j
 @Service
@@ -35,11 +32,10 @@ public class FileScanResultProducer {
     private final KafkaProperties kafkaProperties;
 
     /**
-     * Отправляет результат сканирования файла в Kafka.
-     * <p>
-     * Отправка синхронная: при ошибке бросает {@link TechnicalException}, чтобы сработал retry.
+     * Отправляет результат проверки и ожидает подтверждение Kafka не дольше заданного таймаута.
+     * При прерывании ожидания восстанавливает interrupt-флаг потока.
      *
-     * @param scanResult результат сканирования файла
+     * @throws TechnicalException если Kafka отклонила отправку, истек таймаут или ожидание прервано
      */
     public void sendScanResult(FileScanResult scanResult) {
         String topic = kafkaProperties.getTopics().getFileScanResults();
@@ -67,12 +63,7 @@ public class FileScanResultProducer {
     }
 
     /**
-     * Отправляет результат с ошибкой сканирования в Kafka.
-     * <p>
-     * Используется когда сканирование не удалось после всех retry попыток.
-     *
-     * @param s3Key ключ файла в S3
-     * @param errorMessage сообщение об ошибке
+     * Отправляет результат со статусом ошибки после исчерпания retry.
      */
     public void sendErrorScanResult(String s3Key, String errorMessage) {
         FileScanResult errorResult = FileScanResult.builder()

@@ -13,7 +13,7 @@ import org.springframework.data.querydsl.QPageRequest;
 import org.springframework.stereotype.Service;
 
 /**
- * Сервис для администрирования журнала аудита.
+ * Предоставляет административный поиск по журналу аудита.
  */
 @Service
 @RequiredArgsConstructor
@@ -23,7 +23,7 @@ public class AdminAuditService {
     private final AuditLogMapper auditLogMapper;
 
     /**
-     * Возвращает записи аудита по фильтру, новые сверху.
+     * Возвращает отфильтрованные записи аудита от новых к старым.
      */
     public Page<AuditLogResponse> getAuditLogs(AuditLogFilter filter, Pageable pageable) {
         BooleanBuilder builder = buildFilter(filter);

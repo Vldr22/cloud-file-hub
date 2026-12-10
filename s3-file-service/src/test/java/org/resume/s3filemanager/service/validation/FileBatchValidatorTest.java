@@ -18,7 +18,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("FileBatchValidator — проверяет количество файлов в пакетной загрузке")
+@DisplayName("FileBatchValidator - проверка количества файлов в пакетной загрузке")
 public class FileBatchValidatorTest {
 
     private static final int MAX_BATCH_SIZE = 5;

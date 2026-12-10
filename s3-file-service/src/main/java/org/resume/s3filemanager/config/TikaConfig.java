@@ -5,16 +5,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Конфигурация Apache Tika для определения типов файлов.
- * <p>
- * Предоставляет bean {@link Tika} для анализа файловых сигнатур
- * и защиты от подмены типа файла.
- *
- * @see Tika
+ * Предоставляет Apache Tika для определения типа файла по содержимому.
  */
 @Configuration
 public class TikaConfig {
 
+    /**
+     * Создаёт экземпляр Tika для определения типа содержимого файла.
+     */
     @Bean
     public Tika tika() {
         return new Tika();

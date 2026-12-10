@@ -1,7 +1,7 @@
 package org.resume.s3filemanager.service.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.resume.common.model.FileUploadEvent;
@@ -20,7 +20,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Обрабатывает одно Outbox событие в отдельной транзакции.
+ * Отправляет одно outbox-событие и фиксирует результат обработки в отдельной транзакции.
  */
 @Slf4j
 @Service
@@ -35,13 +35,10 @@ public class OutboxEventProcessor {
     private final FileMetadataRepository fileMetadataRepository;
 
     /**
-     * Обрабатывает одно событие в отдельной транзакции.
-     * При успехе — помечает SENT, при ошибке — обновляет retry счётчик.
-     * После исчерпания попыток ставит файлу ERROR.
-     *
-     * @param event событие для обработки
+     * Помечает событие отправленным или планирует повтор с backoff.
+     * После исчерпания попыток отправки Kafka переводит связанный файл в {@code ERROR}.
      */
-    @Transactional(noRollbackFor = {KafkaSendException.class, JsonProcessingException.class})
+    @Transactional(noRollbackFor = {KafkaSendException.class, JacksonException.class})
     public void process(OutboxEvent event) {
         try {
             FileUploadEvent fileUploadEvent = objectMapper.readValue(
@@ -62,13 +59,13 @@ public class OutboxEventProcessor {
             if (event.getStatus() == OutboxStatus.FAILED) {
                 markFileScanError(e.getFileId());
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             handleFailedEvent(event, e);
         }
     }
 
     /**
-     * Ставит файлу ERROR, чтобы админ мог перезапустить скан.
+     * Переводит файл в {@code ERROR}, чтобы администратор мог перезапустить сканирование.
      */
     private void markFileScanError(Long fileId) {
         fileMetadataRepository.findById(fileId).ifPresent(file -> {
@@ -77,11 +74,14 @@ public class OutboxEventProcessor {
         });
     }
 
+    /**
+     * Увеличивает число попыток и сохраняет следующий срок обработки или терминальный статус.
+     */
     private void handleFailedEvent(OutboxEvent event, Exception e) {
         int newRetryCount = event.getRetryCount() + 1;
         event.setRetryCount(newRetryCount);
 
-        if (newRetryCount >= outboxProperties.getMaxRetryCount()) {
+        if (newRetryCount > outboxProperties.getMaxRetryCount()) {
             event.setStatus(OutboxStatus.FAILED);
             log.error("Outbox event permanently failed after {} retries: id={}",
                     outboxProperties.getMaxRetryCount(), event.getId(), e);

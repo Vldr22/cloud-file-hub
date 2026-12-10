@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("FileHashService — вычисление хеша и обнаружение дубликатов")
+@DisplayName("FileHashService - вычисление хеша и обнаружение дубликатов")
 class FileHashServiceTest {
 
     private static final Faker FAKER = new Faker();
@@ -36,105 +36,104 @@ class FileHashServiceTest {
         userId = FAKER.number().randomNumber();
     }
 
-    // calculateMD5
-
-    /**
-     * Проверяет корректность MD5 хеша для известного содержимого.
-     * MD5 от строки "hello" должен возвращать фиксированное значение
-     */
     @Test
-    void shouldCalculateMD5_forKnownContent() {
+    @DisplayName("calculateMD5 - возвращает ожидаемый MD5 для известного содержимого")
+    void calculateMD5_shouldReturnExpectedHash_whenContentIsKnown() {
+        // given
         byte[] content = HELLO_CONTENT.getBytes();
 
+        // when
         String hash = fileHashService.calculateMD5(content);
 
+        // then
         assertThat(hash).isEqualTo(HELLO_MD5);
     }
 
-    /**
-     * Проверяет что одинаковое содержимое всегда даёт одинаковый хеш
-     */
     @Test
-    void shouldReturnSameHash_forSameContent() {
+    @DisplayName("calculateMD5 - возвращает одинаковый хеш для одинакового содержимого")
+    void calculateMD5_shouldReturnSameHash_whenContentIsIdentical() {
+        // given
         byte[] content = FAKER.lorem().sentence().getBytes();
 
+        // when
         String hash1 = fileHashService.calculateMD5(content);
         String hash2 = fileHashService.calculateMD5(content);
 
+        // then
         assertThat(hash1).isEqualTo(hash2);
     }
 
-    /**
-     * Проверяет что разное содержимое даёт разные хеши.
-     */
     @Test
-    void shouldReturnDifferentHashes_forDifferentContent() {
+    @DisplayName("calculateMD5 - возвращает разные хеши для двух входных значений")
+    void calculateMD5_shouldReturnDifferentHashes_whenContentDiffers() {
+        // given
         byte[] content1 = FAKER.lorem().sentence().getBytes();
         byte[] content2 = FAKER.lorem().sentence().getBytes();
 
+        // when
         String hash1 = fileHashService.calculateMD5(content1);
         String hash2 = fileHashService.calculateMD5(content2);
 
+        // then
         assertThat(hash1).isNotEqualTo(hash2);
     }
 
-    /**
-     * Проверяет что MD5 хеш возвращается в виде hex-строки длиной 32 символа.
-     */
     @Test
-    void shouldReturnHexString_ofLength32() {
+    @DisplayName("calculateMD5 - возвращает хеш из 32 шестнадцатеричных символов")
+    void calculateMD5_shouldReturnHexHash_whenCalled() {
+        // given
         byte[] content = FAKER.lorem().sentence().getBytes();
 
+        // when
         String hash = fileHashService.calculateMD5(content);
 
+        // then
         assertThat(hash).hasSize(32);
         assertThat(hash).containsPattern("[0-9a-f]+");
     }
 
-    // checkDuplicateInDatabase
-
-    /**
-     * Проверяет что метод завершается без исключений, если у пользователя нет файла с таким хешем.
-     */
     @Test
-    void shouldNotThrow_whenNoDuplicateExists() {
+    @DisplayName("checkDuplicateInDatabase - завершает проверку, если у пользователя нет дубликата")
+    void checkDuplicateInDatabase_shouldComplete_whenNoDuplicateExists() {
+        // given
         String fileHash = FAKER.crypto().md5();
         when(fileMetadataRepository.existsByFileHashAndUserId(fileHash, userId)).thenReturn(false);
 
+        // when
         fileHashService.checkDuplicateInDatabase(fileHash, userId);
 
+        // then
         verify(fileMetadataRepository).existsByFileHashAndUserId(fileHash, userId);
     }
 
-    /**
-     * Проверяет что выбрасывается DuplicateFileException, если у пользователя
-     * уже есть файл с таким же MD5 хешем.
-     */
     @Test
-    void shouldThrowDuplicateFileException_whenFileHashAlreadyExists() {
+    @DisplayName("checkDuplicateInDatabase - выбрасывает DuplicateFileException, если у пользователя уже есть файл с таким хешем")
+    void checkDuplicateInDatabase_shouldThrowDuplicateFileException_whenHashAlreadyExists() {
+        // given
         String fileHash = FAKER.crypto().md5();
         when(fileMetadataRepository.existsByFileHashAndUserId(fileHash, userId)).thenReturn(true);
 
+        // when / then
         assertThatThrownBy(() -> fileHashService.checkDuplicateInDatabase(fileHash, userId))
                 .isInstanceOf(DuplicateFileException.class);
 
         verify(fileMetadataRepository).existsByFileHashAndUserId(fileHash, userId);
     }
 
-    /**
-     * Проверяет что дубликат проверяется только в рамках конкретного пользователя —
-     * один и тот же хеш у разных пользователей не является дубликатом.
-     */
     @Test
-    void shouldCheckDuplicatePerUser_notGlobally() {
+    @DisplayName("checkDuplicateInDatabase - проверяет один и тот же хеш отдельно для каждого пользователя")
+    void checkDuplicateInDatabase_shouldCheckEachUserSeparately_whenHashIsShared() {
+        // given
         String fileHash = FAKER.crypto().md5();
         Long anotherUserId = userId + 1;
 
         when(fileMetadataRepository.existsByFileHashAndUserId(fileHash, userId)).thenReturn(false);
         when(fileMetadataRepository.existsByFileHashAndUserId(fileHash, anotherUserId)).thenReturn(true);
 
+        // when
         fileHashService.checkDuplicateInDatabase(fileHash, userId);
 
+        // when / then
         assertThatThrownBy(() -> fileHashService.checkDuplicateInDatabase(fileHash, anotherUserId))
                 .isInstanceOf(DuplicateFileException.class);
     }

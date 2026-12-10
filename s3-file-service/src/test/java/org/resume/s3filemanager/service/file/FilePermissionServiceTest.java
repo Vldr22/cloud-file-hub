@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("FilePermissionService — проверка прав на загрузку и удаление файлов")
+@DisplayName("FilePermissionService - проверка прав на загрузку и удаление файлов")
 class FilePermissionServiceTest {
 
     private static final Faker FAKER = new Faker();
@@ -46,133 +46,133 @@ class FilePermissionServiceTest {
         authenticatedUser = new AuthenticatedUser(user.getUsername(), UserRole.USER);
     }
 
-    // checkUploadPermission
-
-    /**
-     * Пользователь со статусом NOT_UPLOADED получает разрешение на загрузку.
-     */
     @Test
-    void shouldAllowUpload_whenStatusIsNotUploaded() {
+    @DisplayName("checkUploadPermission - разрешает загрузку при статусе NOT_UPLOADED")
+    void checkUploadPermission_shouldAllowUpload_whenStatusIsNotUploaded() {
+        // given
         when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.of(user));
 
+        // when
         User result = filePermissionService.checkUploadPermission(authenticatedUser);
 
+        // then
         assertThat(result).isEqualTo(user);
     }
 
-    /**
-     * Пользователь со статусом UNLIMITED загружает файлы без ограничений.
-     */
     @Test
-    void shouldAllowUpload_whenStatusIsUnlimited() {
+    @DisplayName("checkUploadPermission - разрешает загрузку при статусе UNLIMITED")
+    void checkUploadPermission_shouldAllowUpload_whenStatusIsUnlimited() {
+        // given
         user.setUploadStatus(FileUploadStatus.UNLIMITED);
         when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.of(user));
 
+        // when
         User result = filePermissionService.checkUploadPermission(authenticatedUser);
 
+        // then
         assertThat(result).isEqualTo(user);
     }
 
-    /**
-     * Пользователь со статусом FILE_UPLOADED получает FileUploadLimitException.
-     */
     @Test
-    void shouldThrowFileUploadLimitException_whenStatusIsFileUploaded() {
+    @DisplayName("checkUploadPermission - выбрасывает FileUploadLimitException при статусе FILE_UPLOADED")
+    void checkUploadPermission_shouldThrowFileUploadLimitException_whenStatusIsFileUploaded() {
+        // given
         user.setUploadStatus(FileUploadStatus.FILE_UPLOADED);
         when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.of(user));
 
+        // when / then
         assertThatThrownBy(() -> filePermissionService.checkUploadPermission(authenticatedUser))
                 .isInstanceOf(FileUploadLimitException.class);
     }
 
-    /**
-     * Пользователя нет в БД: UserNotFoundException.
-     */
     @Test
-    void shouldThrowUserNotFoundException_whenUserNotFoundInDatabase() {
+    @DisplayName("checkUploadPermission - выбрасывает UserNotFoundException, если пользователь отсутствует")
+    void checkUploadPermission_shouldThrowUserNotFoundException_whenUserIsMissing() {
+        // given
         when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> filePermissionService.checkUploadPermission(authenticatedUser))
                 .isInstanceOf(UserNotFoundException.class);
     }
 
-    // checkDeletePermission
-
-    /**
-     * Владелец может удалить свой файл без запроса в БД.
-     */
     @Test
-    void shouldAllowDelete_whenUserIsOwner() {
+    @DisplayName("checkDeletePermission - разрешает владельцу удалить свой файл без запроса в репозиторий")
+    void checkDeletePermission_shouldAllowDeletion_whenUserIsOwner() {
+        // given
         FileMetadata file = buildFileMetadata(user);
 
+        // when
         filePermissionService.checkDeletePermission(authenticatedUser, file);
 
+        // then
         verifyNoInteractions(userRepository);
     }
 
-    /**
-     * Администратор может удалить чужой файл.
-     */
     @Test
-    void shouldAllowDelete_whenUserIsAdmin() {
+    @DisplayName("checkDeletePermission - разрешает администратору удалить чужой файл")
+    void checkDeletePermission_shouldAllowDeletion_whenAdminDoesNotOwnFile() {
+        // given
         AuthenticatedUser admin = new AuthenticatedUser(FAKER.name().username(), UserRole.ADMIN);
         FileMetadata file = buildFileMetadata(buildUser(UserRole.USER));
 
+        // when
         filePermissionService.checkDeletePermission(admin, file);
 
+        // then
         verifyNoInteractions(userRepository);
     }
 
-    /**
-     * Обычный пользователь получает FileAccessDeniedException при удалении чужого файла.
-     */
     @Test
-    void shouldThrowFileAccessDeniedException_whenUserTriesToDeleteOthersFile() {
+    @DisplayName("checkDeletePermission - выбрасывает FileAccessDeniedException при попытке пользователя удалить чужой файл")
+    void checkDeletePermission_shouldThrowFileAccessDeniedException_whenUserDoesNotOwnFile() {
+        // given
         FileMetadata file = buildFileMetadata(buildUser(UserRole.USER));
 
+        // when / then
         assertThatThrownBy(() -> filePermissionService.checkDeletePermission(authenticatedUser, file))
                 .isInstanceOf(FileAccessDeniedException.class);
     }
 
-    /**
-     * Администратор может удалить свой файл.
-     */
     @Test
-    void shouldAllowDelete_whenAdminDeletesOwnFile() {
+    @DisplayName("checkDeletePermission - разрешает администратору удалить свой файл")
+    void checkDeletePermission_shouldAllowDeletion_whenAdminOwnsFile() {
+        // given
         User adminUser = buildUser(UserRole.ADMIN);
         AuthenticatedUser admin = new AuthenticatedUser(adminUser.getUsername(), UserRole.ADMIN);
         FileMetadata file = buildFileMetadata(adminUser);
 
+        // when
         filePermissionService.checkDeletePermission(admin, file);
 
+        // then
         verifyNoInteractions(userRepository);
     }
 
-    // markFileUploaded
-
-    /**
-     * Статус NOT_UPLOADED меняется на FILE_UPLOADED и пользователь сохраняется.
-     */
     @Test
-    void shouldMarkFileUploaded_whenStatusIsNotUploaded() {
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+    @DisplayName("markFileUploaded - переводит статус NOT_UPLOADED в FILE_UPLOADED")
+    void markFileUploaded_shouldSetFileUploadedStatus_whenStatusIsNotUploaded() {
+        // given
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
 
+        // when
         filePermissionService.markFileUploaded(user.getId());
 
+        // then
         assertThat(user.getUploadStatus()).isEqualTo(FileUploadStatus.FILE_UPLOADED);
-        verify(userRepository).save(user);
     }
 
-    /**
-     * Статус UNLIMITED не меняется и сохранения нет.
-     */
     @Test
-    void shouldNotChangeStatus_whenStatusIsUnlimited() {
+    @DisplayName("markFileUploaded - оставляет статус UNLIMITED без сохранения пользователя")
+    void markFileUploaded_shouldPreserveUnlimitedStatus_whenUserIsUnlimited() {
+        // given
         user.setUploadStatus(FileUploadStatus.UNLIMITED);
-        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
 
+        // when
         filePermissionService.markFileUploaded(user.getId());
 
+        // then
         assertThat(user.getUploadStatus()).isEqualTo(FileUploadStatus.UNLIMITED);
         verify(userRepository, never()).save(any());
     }

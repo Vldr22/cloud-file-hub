@@ -6,7 +6,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.redisson.api.RedissonClient;
 import org.resume.s3filemanager.BaseIntegrationTest;
+import org.resume.s3filemanager.constant.SecurityConstants;
 import org.resume.s3filemanager.dto.LoginRequest;
 import org.resume.s3filemanager.dto.RegisterRequest;
 import org.resume.s3filemanager.dto.UserDetailsResponse;
@@ -21,17 +23,17 @@ import org.resume.s3filemanager.security.AuthenticatedUser;
 import org.resume.s3filemanager.security.JwtCookieService;
 import org.resume.s3filemanager.security.JwtWhitelistService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
-@DisplayName("AuthService IT — аутентификация с реальным Postgres и Redis")
+@DisplayName("AuthService - регистрация и аутентификация с PostgreSQL и Redis")
 class AuthServiceIT extends BaseIntegrationTest {
 
     private static final Faker FAKER = new Faker();
@@ -46,9 +48,12 @@ class AuthServiceIT extends BaseIntegrationTest {
     private JwtWhitelistService jwtWhitelistService;
 
     @Autowired
+    private RedissonClient redissonClient;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @MockBean
+    @MockitoBean
     private JwtCookieService jwtCookieService;
 
     private String username;
@@ -64,17 +69,16 @@ class AuthServiceIT extends BaseIntegrationTest {
         userRepository.deleteAll();
     }
 
-    // REGISTER
-
-    /**
-     * Успешная регистрация: пользователь в Postgres с ролью USER и статусом NOT_UPLOADED.
-     */
     @Test
-    void shouldRegister_andPersistUserInDatabase() {
+    @DisplayName("register - сохраняет пользователя с ролью USER и хешем пароля")
+    void register_shouldPersistUser_whenUsernameIsAvailable() {
+        // given
         RegisterRequest request = new RegisterRequest(username, password);
 
+        // when
         authService.register(request);
 
+        // then
         User saved = userRepository.findByUsername(username).orElseThrow();
 
         assertThat(saved.getUsername()).isEqualTo(username);
@@ -84,30 +88,32 @@ class AuthServiceIT extends BaseIntegrationTest {
         assertThat(passwordEncoder.matches(password, saved.getPassword())).isTrue();
     }
 
-    /**
-     * Повторная регистрация с тем же именем: UserAlreadyExistsException, второй записи в БД нет.
-     */
     @Test
-    void shouldThrowUserAlreadyExistsException_whenUsernameIsTaken() {
+    @DisplayName("register - отклоняет повторную регистрацию с тем же именем")
+    void register_shouldRejectDuplicate_whenUsernameIsTaken() {
+        // given
         RegisterRequest request = new RegisterRequest(username, password);
         authService.register(request);
 
+        // when / then
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(UserAlreadyExistsException.class);
 
+        // then
         assertThat(userRepository.findAll()).hasSize(1);
     }
 
-    // LOGIN
-    /**
-     * Успешный вход: токен в Redis whitelist, в ответе username и роль.
-     */
     @Test
-    void shouldLogin_andSaveTokenInRedis() {
+    @DisplayName("login - возвращает профиль и сохраняет токен в Redis")
+    void login_shouldSaveTokenInRedis_whenCredentialsAreValid() {
+        // given
         createActiveUser();
         LoginRequest request = new LoginRequest(username, password);
 
+        // when
         UserDetailsResponse loginResponse = authService.login(request, response);
+
+        // then
         String token = captureCookieToken(response);
 
         assertThat(loginResponse.username()).isEqualTo(username);
@@ -116,67 +122,74 @@ class AuthServiceIT extends BaseIntegrationTest {
         assertThat(jwtWhitelistService.isValid(username, token)).isTrue();
     }
 
-    /**
-     * Вход заблокированного пользователя: UserBlockedException, токена в Redis нет.
-     */
     @Test
-    void shouldThrowUserBlockedException_whenUserIsBlocked() {
+    @DisplayName("login - выбрасывает UserBlockedException при входе заблокированного пользователя")
+    void login_shouldRejectBlockedUser_whenPasswordIsValid() {
+        // given
         createBlockedUser();
         LoginRequest request = new LoginRequest(username, password);
 
+        // when / then
         assertThatThrownBy(() -> authService.login(request, response))
                 .isInstanceOf(UserBlockedException.class);
 
-        assertThat(jwtWhitelistService.isValid(username, "any-token")).isFalse();
+        // then
+        assertThat(redissonClient.getBucket(SecurityConstants.JWT_PREFIX + username).isExists()).isFalse();
     }
 
-    /**
-     * Неверный пароль: BadCredentialsException, токена в Redis нет.
-     */
     @Test
-    void shouldThrowBadCredentialsException_whenPasswordIsWrong() {
+    @DisplayName("login - выбрасывает BadCredentialsException при неверном пароле")
+    void login_shouldRejectCredentials_whenPasswordIsWrong() {
+        // given
         createActiveUser();
         LoginRequest request = new LoginRequest(username, "wrong-password");
 
+        // when / then
         assertThatThrownBy(() -> authService.login(request, response))
                 .isInstanceOf(BadCredentialsException.class);
 
-        assertThat(jwtWhitelistService.isValid(username, "any-token")).isFalse();
+        // then
+        assertThat(redissonClient.getBucket(SecurityConstants.JWT_PREFIX + username).isExists()).isFalse();
     }
 
-    // LOGOUT
-    /**
-     * Успешный выход удаляет токен из Redis whitelist.
-     */
     @Test
-    void shouldLogout_andRemoveTokenFromRedis() {
+    @DisplayName("logout - отзывает токен в Redis и запрашивает очистку cookie")
+    void logout_shouldRevokeTokenAndClearCookie_whenUserIsAuthenticated() {
+        // given
         createActiveUser();
         authService.login(new LoginRequest(username, password), response);
         String token = captureCookieToken(response);
 
+        // when
         authService.logout(new AuthenticatedUser(username, UserRole.USER), response);
 
+        // then
         assertThat(jwtWhitelistService.isValid(username, token)).isFalse();
 
         verify(jwtCookieService).clearAuthCookie(response);
     }
 
-    /**
-     * Повторный вход после выхода: новый токен валиден, старый инвалидирован.
-     */
     @Test
-    void shouldIssueNewToken_afterLogoutAndLoginAgain() {
+    @DisplayName("login - сохраняет действующий токен при повторном входе после выхода")
+    void login_shouldSaveValidToken_whenUserLogsInAgainAfterLogout() {
+        // given
         createActiveUser();
         LoginRequest request = new LoginRequest(username, password);
 
+        // when
         authService.login(request, response);
         String firstToken = captureCookieToken(response);
         authService.logout(new AuthenticatedUser(username, UserRole.USER), response);
 
+        // then
         assertThat(jwtWhitelistService.isValid(username, firstToken)).isFalse();
 
         HttpServletResponse secondResponse = new MockHttpServletResponse();
+
+        // when
         authService.login(request, secondResponse);
+
+        // then
         String secondToken = captureCookieToken(secondResponse);
 
         assertThat(jwtWhitelistService.isValid(username, secondToken)).isTrue();

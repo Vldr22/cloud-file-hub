@@ -1,9 +1,10 @@
 package org.resume.s3filemanager.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.github.javafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -33,6 +34,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@DisplayName("OutboxService - сохранение событий загрузки и передача событий на обработку")
 class OutboxServiceTest {
 
     private static final Faker FAKER = new Faker();
@@ -75,17 +77,18 @@ class OutboxServiceTest {
                 .build();
     }
 
-    /**
-     * Успешное сохранение события — событие сериализуется и сохраняется в Outbox.
-     */
     @Test
-    void shouldSaveOutboxEvent_whenFileUploadEventIsValid() throws JsonProcessingException {
+    @DisplayName("saveFileUploadEvent - сохраняет событие загрузки со статусом PENDING после сериализации")
+    void saveFileUploadEvent_shouldSavePendingEvent_whenSerializationSucceeds() throws JacksonException {
+        // given
         String payload = "{\"fileId\":1}";
         when(yandexStorageProperties.getBucketName()).thenReturn("test-bucket");
         when(objectMapper.writeValueAsString(any())).thenReturn(payload);
 
+        // when
         outboxService.saveFileUploadEvent(fileMetadata, user.getId());
 
+        // then
         ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxRepository).save(captor.capture());
 
@@ -98,39 +101,39 @@ class OutboxServiceTest {
         assertThat(saved.getNextRetryAt()).isNotNull();
     }
 
-    /**
-     * Ошибка сериализации — бросается OutboxSerializationException.
-     */
     @Test
-    void shouldThrowOutboxSerializationException_whenSerializationFails() throws JsonProcessingException {
+    @DisplayName("saveFileUploadEvent - выбрасывает OutboxSerializationException при ошибке сериализации")
+    void saveFileUploadEvent_shouldThrowOutboxSerializationException_whenSerializationFails() throws JacksonException {
+        // given
         when(yandexStorageProperties.getBucketName()).thenReturn("test-bucket");
-        when(objectMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("error") {});
+        when(objectMapper.writeValueAsString(any())).thenThrow(new JacksonException("error") {});
 
+        // when / then
         assertThatThrownBy(() -> outboxService.saveFileUploadEvent(fileMetadata, user.getId()))
                 .isInstanceOf(OutboxSerializationException.class);
 
         verify(outboxRepository, never()).save(any());
     }
 
-    /**
-     * Нет PENDING событий — processor не вызывается.
-     */
     @Test
-    void shouldNotProcess_whenNoPendingEvents() {
+    @DisplayName("processPendingEvents - пропускает обработку, если репозиторий вернул пустую пачку")
+    void processPendingEvents_shouldSkipProcessing_whenNoPendingEventsFound() {
+        // given
         when(outboxProperties.getBatchSize()).thenReturn(10);
         when(outboxRepository.findPendingEvents(eq(OutboxStatus.PENDING), any(Instant.class), any(PageRequest.class)))
                 .thenReturn(List.of());
 
+        // when
         outboxService.processPendingEvents();
 
+        // then
         verifyNoInteractions(outboxEventProcessor);
     }
 
-    /**
-     * Есть PENDING события — processor вызывается для каждого.
-     */
     @Test
-    void shouldProcessEachEvent_whenPendingEventsExist() {
+    @DisplayName("processPendingEvents - передаёт каждое найденное событие обработчику")
+    void processPendingEvents_shouldProcessEachEvent_whenPendingEventsFound() {
+        // given
         OutboxEvent event1 = mock(OutboxEvent.class);
         OutboxEvent event2 = mock(OutboxEvent.class);
 
@@ -138,23 +141,26 @@ class OutboxServiceTest {
         when(outboxRepository.findPendingEvents(eq(OutboxStatus.PENDING), any(Instant.class), any(PageRequest.class)))
                 .thenReturn(List.of(event1, event2));
 
+        // when
         outboxService.processPendingEvents();
 
+        // then
         verify(outboxEventProcessor).process(event1);
         verify(outboxEventProcessor).process(event2);
     }
 
-    /**
-     * Батч размер передаётся корректно в запрос.
-     */
     @Test
-    void shouldUseBatchSize_fromProperties() {
+    @DisplayName("processPendingEvents - запрашивает первую страницу с настроенным размером пачки")
+    void processPendingEvents_shouldUseConfiguredBatchSize_whenFetchingEvents() {
+        // given
         int batchSize = 5;
         when(outboxProperties.getBatchSize()).thenReturn(batchSize);
         when(outboxRepository.findPendingEvents(any(), any(), any())).thenReturn(List.of());
 
+        // when
         outboxService.processPendingEvents();
 
+        // then
         verify(outboxRepository).findPendingEvents(
                 eq(OutboxStatus.PENDING),
                 any(Instant.class),

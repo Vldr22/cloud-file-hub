@@ -6,13 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Аннотация для маркировки методов, требующих аудита.
- * <p>
- * Аспект автоматически логирует выполнение метода:
- * кто, что, когда, результат (SUCCESS/ERROR).
- * <p>
- * Операции которые логируются:
- * @see AuditOperation
+ * Помечает методы, выполнение которых нужно записывать в аудит.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

@@ -1,7 +1,7 @@
 package org.resume.s3filemanager.service.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.resume.common.model.FileUploadEvent;
@@ -21,10 +21,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Сервис для работы с Outbox таблицей.
- * <p>
- * Сохраняет события в рамках транзакции загрузки файла.
- * Scheduler периодически вызывает processPendingEvents для доставки в Kafka.
+ * Сохраняет события загрузки в outbox и передаёт готовые события обработчику Kafka.
  */
 @Slf4j
 @Service
@@ -38,6 +35,9 @@ public class OutboxService {
     private final OutboxProperties outboxProperties;
     private final YandexStorageProperties yandexStorageProperties;
 
+    /**
+     * Сохраняет событие загрузки в outbox в текущей транзакции.
+     */
     public void saveFileUploadEvent(FileMetadata metadata, Long userId) {
         try {
             FileUploadEvent event = FileUploadEvent.builder()
@@ -52,12 +52,15 @@ public class OutboxService {
             outboxRepository.save(new OutboxEvent(OutboxEventType.FILE_UPLOAD, payload));
             log.debug("Outbox event saved: fileId={}", metadata.getId());
 
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to serialize outbox event: fileId={}", metadata.getId(), e);
             throw new OutboxSerializationException(e, metadata.getId());
         }
     }
 
+    /**
+     * Обрабатывает ограниченную настройками пачку событий, срок повтора которых наступил.
+     */
     public void processPendingEvents() {
         List<OutboxEvent> events = outboxRepository.findPendingEvents(
                 OutboxStatus.PENDING,

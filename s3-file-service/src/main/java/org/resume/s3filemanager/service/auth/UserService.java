@@ -3,13 +3,16 @@ package org.resume.s3filemanager.service.auth;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.resume.s3filemanager.constant.SecurityErrorMessages;
+import org.resume.s3filemanager.entity.FileMetadata;
 import org.resume.s3filemanager.entity.User;
 import org.resume.s3filemanager.enums.FileUploadStatus;
 import org.resume.s3filemanager.enums.UserRole;
 import org.resume.s3filemanager.enums.UserStatus;
 import org.resume.s3filemanager.exception.UserAlreadyExistsException;
 import org.resume.s3filemanager.exception.UserNotFoundException;
+import org.resume.s3filemanager.repository.FileMetadataRepository;
 import org.resume.s3filemanager.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -17,11 +20,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 /**
- * Сервис для управления пользователями системы.
- * <p>
- * Обрабатывает создание пользователей с различными ролями,
- * поиск по имени пользователя и обновление статусов загрузки файлов.
+ * Создаёт пользователей и управляет их статусами и загрузками.
  */
 @Slf4j
 @Service
@@ -30,12 +32,12 @@ public class UserService {
 
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
+    private final FileMetadataRepository fileMetadataRepository;
 
     /**
-     * Создает нового пользователя с ролью USER.
+     * Хеширует пароль и создаёт пользователя; уникальное ограничение БД закрывает гонку регистраций.
      *
-     * @param password пароль в открытом виде - хеш будет присвоен перед сохранением
-     * @throws UserAlreadyExistsException если пользователь с таким именем уже существует
+     * @throws UserAlreadyExistsException если имя уже занято
      */
     public void createUser(String username, String password) {
         if (existsByUsername(username)) {
@@ -48,30 +50,31 @@ public class UserService {
         user.setRole(UserRole.USER);
         user.setUploadStatus(FileUploadStatus.NOT_UPLOADED);
 
-        userRepository.save(user);
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException e) {
+            log.warn("Concurrent registration detected");
+            throw new UserAlreadyExistsException();
+        }
     }
 
     /**
      * Находит пользователя по имени.
      *
-     * @param username имя пользователя для поиска
-     * @return найденный пользователь
      * @throws UserNotFoundException если пользователь не найден
      */
     public User findByUsername(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> {
-                    log.warn("User not found: {}", username);
+                    log.warn("User not found");
                     return new UserNotFoundException(username);
                 });
     }
 
     /**
-     * Находит пользователя по имени.
+     * Находит пользователя для входа, скрывая факт отсутствия учётной записи.
      *
-     * @param username имя пользователя для поиска
-     * @return найденный пользователь
-     * @throws BadCredentialsException если пользователь не найден для обеспечения безопасности
+     * @throws BadCredentialsException если имя не найдено
      */
     public User findByUsernameForAuth(String username) {
         return userRepository.findByUsername(username)
@@ -79,58 +82,76 @@ public class UserService {
     }
 
     /**
-     * Проверяет существование пользователя по имени.
-     *
-     * @param username имя пользователя для проверки
-     * @return true если пользователь существует, false в противном случае
+     * Проверяет, занято ли имя пользователя.
      */
     public boolean existsByUsername(String username) {
         return userRepository.existsByUsername(username);
     }
 
     /**
-     * Обновляет статус загрузки файлов для пользователя.
-     * <p>
-     * Используется для изменения статуса с NOT_UPLOADED на FILE_UPLOADED
-     * после загрузки файла, или обратно после удаления.
-     *
-     * @param user пользователь для обновления
-     * @param status новый статус загрузки
+     * Обновляет статус загрузки, сохраняя выданный администратором {@code UNLIMITED}.
      */
     @Transactional
     public void updateUploadStatus(User user, FileUploadStatus status) {
-
         if (user.getUploadStatus() == FileUploadStatus.UNLIMITED) {
-            log.debug("Upload status not changed for {}: user has UNLIMITED", user.getUsername());
+            log.debug("Upload status not changed: user has UNLIMITED upload status");
             return;
         }
-        user.setUploadStatus(status);
-        userRepository.save(user);
+        applyUploadStatus(user, status);
     }
 
+    /**
+     * Изменяет статус загрузки, включая административный режим {@code UNLIMITED}.
+     */
+    @Transactional
+    public void overrideUploadStatus(User user, FileUploadStatus uploadStatus) {
+        applyUploadStatus(user, uploadStatus);
+    }
+
+    /**
+     * Возвращает страницу пользователей в порядке идентификатора.
+     */
     public Page<User> findAll(Pageable pageable) {
         return userRepository.findAllByOrderByIdAsc(pageable);
     }
 
+    /**
+     * Находит пользователя по идентификатору.
+     *
+     * @throws UserNotFoundException если пользователь не найден
+     */
     public User findById(Long userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));
     }
 
+    /**
+     * Обновляет состояние учётной записи пользователя.
+     */
     @Transactional
     public void updateStatus(User user, UserStatus status) {
         user.setStatus(status);
         userRepository.save(user);
     }
 
-    @Transactional
-    public void updateStatus(User user, FileUploadStatus uploadStatus) {
+    private void applyUploadStatus(User user, FileUploadStatus uploadStatus) {
         user.setUploadStatus(uploadStatus);
         userRepository.save(user);
     }
 
+    /**
+     * Удаляет пользователя и его метаданные одной транзакцией.
+     *
+     * @return S3-ключи для очистки бакета после завершения транзакции
+     */
     @Transactional
-    public void delete(User user) {
+    public List<String> deleteWithFiles(User user) {
+        List<FileMetadata> files = fileMetadataRepository.findAllByUserId(user.getId());
+        fileMetadataRepository.deleteAll(files);
         userRepository.delete(user);
+
+        return files.stream()
+                .map(FileMetadata::getUniqueName)
+                .toList();
     }
 }

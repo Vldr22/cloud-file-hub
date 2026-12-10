@@ -13,12 +13,8 @@ import org.resume.s3filemanager.enums.OutboxStatus;
 import java.time.Instant;
 
 /**
- * Событие в Outbox таблице.
- * <p>
- * Гарантирует доставку событий в Kafka через паттерн Transactional Outbox.
- * Scheduler периодически читает PENDING события и отправляет их в Kafka.
+ * Хранит событие до отправки в Kafka и данные для повторной доставки.
  */
-
 @Getter
 @Setter
 @Entity

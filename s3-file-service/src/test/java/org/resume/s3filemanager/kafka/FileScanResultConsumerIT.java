@@ -2,6 +2,7 @@ package org.resume.s3filemanager.kafka;
 
 import com.github.javafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.resume.common.model.FileScanResult;
 import org.resume.common.model.ScanStatus;
@@ -22,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+@DisplayName("FileScanResultConsumer - обработка результатов сканирования из Kafka")
 class FileScanResultConsumerIT extends BaseIntegrationTest {
 
     private static final Faker FAKER = new Faker();
@@ -39,7 +41,6 @@ class FileScanResultConsumerIT extends BaseIntegrationTest {
     private String topic;
 
     private String uniqueName;
-    private FileMetadata fileMetadata;
 
     @BeforeEach
     void setUp() {
@@ -56,7 +57,7 @@ class FileScanResultConsumerIT extends BaseIntegrationTest {
         user.setStatus(UserStatus.ACTIVE);
         user = userRepository.save(user);
 
-        fileMetadata = fileMetadataRepository.save(FileMetadata.builder()
+        fileMetadataRepository.save(FileMetadata.builder()
                 .uniqueName(uniqueName)
                 .originalName(FAKER.file().fileName())
                 .type("application/pdf")
@@ -67,35 +68,37 @@ class FileScanResultConsumerIT extends BaseIntegrationTest {
                 .build());
     }
 
-    /**
-     * Проверяет что сообщение CLEAN из Kafka обновляет scanStatus файла в БД.
-     */
     @Test
-    void shouldUpdateScanStatus_whenCleanResultReceived() {
+    @DisplayName("consumeScanResult - сохраняет статус CLEAN в БД после получения результата сканирования из Kafka")
+    void consumeScanResult_shouldUpdateScanStatus_whenCleanResultReceived() {
+        // given
         FileScanResult result = new FileScanResult();
         result.setS3Key(uniqueName);
         result.setStatus(ScanStatus.CLEAN);
 
+        // when
         kafkaTemplate.send(topic, uniqueName, result);
 
+        // then
         await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
             FileMetadata updated = fileMetadataRepository.findByUniqueName(uniqueName).orElseThrow();
             assertThat(updated.getScanStatus()).isEqualTo(ScanStatus.CLEAN);
         });
     }
 
-    /**
-     * Проверяет что сообщение INFECTED из Kafka обновляет scanStatus файла в БД.
-     */
     @Test
-    void shouldUpdateScanStatus_whenInfectedResultReceived() {
+    @DisplayName("consumeScanResult - сохраняет статус INFECTED в БД после получения результата сканирования из Kafka")
+    void consumeScanResult_shouldUpdateScanStatus_whenInfectedResultReceived() {
+        // given
         FileScanResult result = new FileScanResult();
         result.setS3Key(uniqueName);
         result.setStatus(ScanStatus.INFECTED);
         result.setVirusName(FAKER.lorem().word());
 
+        // when
         kafkaTemplate.send(topic, uniqueName, result);
 
+        // then
         await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
             FileMetadata updated = fileMetadataRepository.findByUniqueName(uniqueName).orElseThrow();
             assertThat(updated.getScanStatus()).isEqualTo(ScanStatus.INFECTED);

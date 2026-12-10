@@ -103,8 +103,6 @@ services:
   kafka-ui:
     image: provectuslabs/kafka-ui:v0.7.2
     container_name: cloudfilehub-kafka-ui
-    ports:
-      - "8090:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
@@ -135,6 +133,12 @@ services:
       CLAMAV_PORT: 3310
     expose:
       - "8080"
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "http://localhost:8080/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     restart: unless-stopped
     networks:
       - cloudfilehub-net
@@ -156,6 +160,12 @@ services:
       CLAMAV_PORT: 3310
     expose:
       - "8081"
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "http://localhost:8081/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     restart: unless-stopped
     networks:
       - cloudfilehub-net
@@ -164,8 +174,10 @@ services:
     image: nginx:1.29.6-alpine
     container_name: nginx
     depends_on:
-      - s3-file-service
-      - kafka-ui
+      s3-file-service:
+        condition: service_healthy
+      kafka-ui:
+        condition: service_started
     ports:
       - "80:80"
       - "443:443"

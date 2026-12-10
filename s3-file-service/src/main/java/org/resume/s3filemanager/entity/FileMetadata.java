@@ -7,6 +7,9 @@ import org.resume.common.model.ScanStatus;
 
 import java.time.Instant;
 
+/**
+ * Хранит метаданные файла и состояние его антивирусной проверки.
+ */
 @Entity
 @Getter
 @Setter
@@ -31,7 +34,7 @@ public class FileMetadata {
     @Column(nullable = false)
     private long size;
 
-    @Column(length = 64, nullable = false, unique = true)
+    @Column(length = 64, nullable = false)
     private String fileHash;
 
     @Builder.Default
@@ -46,4 +49,8 @@ public class FileMetadata {
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant uploadedAt;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private int retryCount = 0;
 }

@@ -10,8 +10,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -25,7 +23,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Конфигурация Spring Security: stateless JWT в cookie, CORS и доступ по ролям.
+ * Настраивает stateless-аутентификацию по JWT-cookie, CORS и доступ к API по ролям.
  */
 @Configuration
 @EnableWebSecurity
@@ -37,16 +35,17 @@ public class SecurityConfig {
     private final SecurityExceptionHandler securityExceptionHandler;
     private final CorsProperties corsProperties;
 
-    @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
-        return configuration.getAuthenticationManager();
-    }
-
+    /**
+     * Создаёт BCrypt-кодировщик паролей с strength 12.
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);
     }
 
+    /**
+     * Создаёт CORS-конфигурацию на основе свойств приложения.
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -60,6 +59,9 @@ public class SecurityConfig {
         return source;
     }
 
+    /**
+     * Настраивает stateless-фильтр безопасности и правила доступа к API.
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
@@ -70,6 +72,7 @@ public class SecurityConfig {
                         .requestMatchers(ApiPaths.AUTH + "/login", ApiPaths.AUTH + "/register").permitAll()
                         .requestMatchers(ApiPaths.HOME).permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
+                        .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, ApiPaths.FILES + "/{uniqueName}").permitAll()
                         .requestMatchers(HttpMethod.POST, ApiPaths.FILES + "/upload").authenticated()
                         .requestMatchers(HttpMethod.DELETE, ApiPaths.FILES + "/{uniqueName}").authenticated()

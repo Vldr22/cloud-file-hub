@@ -1,6 +1,7 @@
 package org.resume.s3filemanager.service.admin;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.resume.common.model.ScanStatus;
 import org.resume.s3filemanager.dto.AdminFileResponse;
 import org.resume.s3filemanager.dto.FileStatsResponse;
@@ -19,11 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Сервис административных операций с файлами.
- * <p>
- * Предоставляет функционал просмотра файлов по статусу
- * и повторного сканирования.
+ * Выполняет административные операции со статусами и файлами.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminFileService {
@@ -33,18 +32,18 @@ public class AdminFileService {
     private final YandexStorageService yandexStorageService;
     private final FileMapper fileMapper;
 
+    /**
+     * Возвращает страницу файлов с указанным статусом сканирования.
+     */
     public Page<AdminFileResponse> findAllByScanStatus(ScanStatus scanStatus, Pageable pageable) {
         return fileMetadataRepository.findByScanStatusWithUser(scanStatus, pageable)
                 .map(fileMapper::toAdminFileResponse);
     }
 
     /**
-     * Повторно отправляет файл на сканирование.
-     * Доступно только для файлов со статусом ERROR.
-     *
-     * @param fileId ID файла
-     * @return обновлённая информация о файле
+     * Перезапускает сканирование файла в статусе {@code ERROR} и сбрасывает счётчик попыток.
      */
+    @Transactional
     public AdminFileResponse retryScan(Long fileId) {
         FileMetadata file = fileMetadataRepository.findById(fileId)
                 .orElseThrow(() -> new FileNotFoundException(fileId.toString()));
@@ -54,6 +53,7 @@ public class AdminFileService {
         }
 
         file.setScanStatus(ScanStatus.PENDING_SCAN);
+        file.setRetryCount(0);
         fileMetadataRepository.save(file);
 
         outboxService.saveFileUploadEvent(file, file.getUser().getId());
@@ -62,9 +62,7 @@ public class AdminFileService {
     }
 
     /**
-     * Возвращает статистику файлов по статусам сканирования.
-     *
-     * @return статистика по каждому статусу
+     * Возвращает количество файлов по статусам сканирования.
      */
     public FileStatsResponse getFileStats() {
         return FileStatsResponse.builder()
@@ -77,22 +75,31 @@ public class AdminFileService {
     }
 
     /**
-     * Удаляет все файлы с указанным статусом сканирования.
-     * Для INFECTED — только метаданные (S3 уже очищен).
-     * Для остальных — удаляет и из S3, и метаданные.
+     * Удаляет метаданные и объекты S3 для файлов с указанным статусом.
+     * Ошибка удаления одного объекта логируется и не останавливает очистку остальных.
      *
-     * @param scanStatus статус для удаления
      * @return количество удалённых записей
      */
-    @Transactional
     public int deleteAllByScanStatus(ScanStatus scanStatus) {
         List<FileMetadata> files = fileMetadataRepository.findAllByScanStatus(scanStatus);
 
-        if (scanStatus != ScanStatus.INFECTED) {
-            files.forEach(file -> yandexStorageService.deleteFileYandexS3(file.getUniqueName()));
-        }
-
         fileMetadataRepository.deleteAll(files);
+        deleteFromStorage(files);
+
         return files.size();
+    }
+
+    /**
+     * Удаляет объекты S3 по одному и продолжает после ошибки отдельного объекта.
+     */
+    private void deleteFromStorage(List<FileMetadata> files) {
+        for (FileMetadata file : files) {
+            try {
+                yandexStorageService.deleteFileYandexS3(file.getUniqueName());
+            } catch (Exception e) {
+                log.error("Metadata deleted but S3 cleanup failed, orphan object left: uniqueName={}",
+                        file.getUniqueName(), e);
+            }
+        }
     }
 }

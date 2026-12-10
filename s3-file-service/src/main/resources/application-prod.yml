@@ -21,6 +21,12 @@ spring:
   kafka:
     bootstrap-servers: kafka:9092
 
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
 # === Security ===
 app:
   security:
@@ -42,4 +48,8 @@ logging:
     root: WARN
     org.resume.s3filemanager: INFO
     org.springframework.security: WARN
+  structured:
+    ecs:
+      service:
+        environment: prod
 

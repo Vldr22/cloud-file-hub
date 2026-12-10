@@ -9,6 +9,9 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
+/**
+ * Содержит адреса и описания серверов для OpenAPI.
+ */
 @Getter
 @Validated
 @RequiredArgsConstructor
@@ -18,6 +21,9 @@ public class SwaggerProperties {
     @NotEmpty(message = "Swagger servers list must not be empty")
     private final List<ServerProperties> servers;
 
+    /**
+     * Описывает сервер API, отображаемый в Swagger UI.
+     */
     @Getter
     @RequiredArgsConstructor
     public static class ServerProperties {

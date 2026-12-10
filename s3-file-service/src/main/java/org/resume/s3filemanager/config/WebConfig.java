@@ -13,7 +13,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.util.List;
 
 /**
- * Пагинация: размер страницы из properties, параметр sort от клиента игнорируется.
+ * Настраивает пагинацию и отключает сортировку, переданную клиентом.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -23,6 +23,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final PageableProperties pageableProperties;
 
+    /**
+     * Подключает resolver с размером страницы из настроек и серверным порядком сортировки.
+     */
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
         PageableHandlerMethodArgumentResolver resolver =

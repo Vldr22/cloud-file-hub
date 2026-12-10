@@ -21,9 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Конфигурация OpenAPI/Swagger для документации REST API.
- * <p>
- * Настраивает метаинформацию API: название, версию, описание и контакты.
+ * Настраивает метаданные OpenAPI и схему cookie-аутентификации.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -40,6 +38,9 @@ public class OpenApiConfig {
     private static final String DESCRIPTION_PATH = "/swagger-description.md";
     private static final String JWT_DESCRIPTION = "JWT в HttpOnly cookie, браузер ставит после POST /api/v1/auth/login";
 
+    /**
+     * Создаёт описание OpenAPI для Swagger UI.
+     */
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()

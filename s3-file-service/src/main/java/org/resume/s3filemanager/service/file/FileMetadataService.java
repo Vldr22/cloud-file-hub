@@ -16,10 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Сервис для управления метаданными файлов в базе данных.
- * <p>
- * Обрабатывает CRUD операции для метаданных файлов и координирует работу
- * с сервисом пользователей для обновления статусов загрузки.
+ * Управляет метаданными файлов и согласует их с состоянием загрузки пользователя.
  */
 @Slf4j
 @Service
@@ -32,9 +29,7 @@ public class FileMetadataService {
     private final OutboxService outboxService;
 
     /**
-     * Сохраняет метаданные файла со статусом PENDING_SCAN.
-     *
-     * @param contentType тип файла, определённый Tika по содержимому
+     * Сохраняет метаданные нового файла со статусом {@code PENDING_SCAN}.
      */
     public FileMetadata saveDatabaseMetadata(MultipartFile file, String uniqueFileName, String fileHash,
                                              String contentType, User user) {
@@ -52,11 +47,7 @@ public class FileMetadataService {
     }
 
     /**
-     * Удаляет метаданные файла и обновляет статус загрузки пользователя если он не является Админом.
-     * <p>
-     * Сбрасывает статус пользователя на NOT_UPLOADED, позволяя загружать новые файлы.
-     *
-     * @param file метаданные файла для удаления
+     * Удаляет метаданные и сбрасывает лимит загрузки пользователя, если статус не {@code UNLIMITED}.
      */
     @Transactional
     public void deleteFileAndUpdateUserStatus(FileMetadata file) {
@@ -65,18 +56,23 @@ public class FileMetadataService {
     }
 
     /**
-     * Сохраняет метаданные файла, отмечает загрузку у пользователя и создаёт outbox-событие
-     * в одной транзакции: файл не может оказаться в БД без события на антивирусную проверку.
+     * Сохраняет метаданные, статус загрузки и outbox-событие в одной транзакции.
+     * Это не позволяет записать файл без события на антивирусную проверку.
      */
     @Transactional
     public FileMetadata saveFileWithOutboxEvent(MultipartFile file, String uniqueFileName, String fileHash,
                                                 String contentType, User user) {
-        FileMetadata saved = saveDatabaseMetadata(file, uniqueFileName, fileHash, contentType, user);
         fileUploadPermissionService.markFileUploaded(user.getId());
+        FileMetadata saved = saveDatabaseMetadata(file, uniqueFileName, fileHash, contentType, user);
         outboxService.saveFileUploadEvent(saved, user.getId());
         return saved;
     }
 
+    /**
+     * Удаляет метаданные по уникальному имени.
+     *
+     * @throws FileNotFoundException если запись не найдена
+     */
     @Transactional
     public void deleteDatabaseMetadata(String uniqueFileName) {
         int deleted = fileMetadataRepository.deleteByUniqueName(uniqueFileName);
@@ -86,6 +82,9 @@ public class FileMetadataService {
         }
     }
 
+    /**
+     * Обновляет статус антивирусной проверки файла.
+     */
     @Transactional
     public void updateScanStatus(String uniqueName, ScanStatus status) {
         FileMetadata file = findByUniqueName(uniqueName);
@@ -93,6 +92,11 @@ public class FileMetadataService {
         fileMetadataRepository.save(file);
     }
 
+    /**
+     * Находит метаданные по уникальному имени вместе с владельцем.
+     *
+     * @throws FileNotFoundException если файл не найден
+     */
     public FileMetadata findByUniqueName(String uniqueFileName) {
         return fileMetadataRepository.findByUniqueName(uniqueFileName)
                 .orElseThrow(() -> new FileNotFoundException(uniqueFileName));

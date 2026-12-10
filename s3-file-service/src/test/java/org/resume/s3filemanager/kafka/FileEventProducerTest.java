@@ -1,6 +1,6 @@
 package org.resume.s3filemanager.kafka;
 
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@DisplayName("FileEventProducer - отправка событий загрузки файлов в Kafka")
 class FileEventProducerTest {
 
     private static final String TOPIC = "file-upload-events";
@@ -35,11 +36,11 @@ class FileEventProducerTest {
     @Mock
     private KafkaProperties.KafkaTopics topics;
 
-    private FileUploadEvent event;
-
-    @BeforeEach
-    void setUp() {
-        event = FileUploadEvent.builder()
+    @Test
+    @DisplayName("sendFileUploadEvent - отправляет событие в настроенный топик с ID файла в качестве ключа")
+    void sendFileUploadEvent_shouldUseConfiguredTopicAndFileIdAsKey_whenSendingEvent() {
+        // given
+        FileUploadEvent event = FileUploadEvent.builder()
                 .fileId(1L)
                 .userId(2L)
                 .s3Key("test-key.pdf")
@@ -51,15 +52,11 @@ class FileEventProducerTest {
         when(topics.getFileUploadEvents()).thenReturn(TOPIC);
         when(kafkaTemplate.send(any(), any(), any()))
                 .thenReturn(CompletableFuture.completedFuture(null));
-    }
 
-    /**
-     * Проверяет что событие отправляется в правильный topic с правильным ключом.
-     */
-    @Test
-    void shouldSendEventToCorrectTopicWithFileIdAsKey() {
+        // when
         fileEventProducer.sendFileUploadEvent(event);
 
+        // then
         verify(kafkaTemplate).send(eq(TOPIC), eq("1"), eq(event));
     }
 }

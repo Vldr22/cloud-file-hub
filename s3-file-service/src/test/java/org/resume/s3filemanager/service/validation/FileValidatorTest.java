@@ -22,7 +22,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("FileValidator — двухуровневая валидация файлов")
+@DisplayName("FileValidator - двухуровневая валидация файлов")
 class FileValidatorTest {
 
     @Mock
@@ -48,71 +48,69 @@ class FileValidatorTest {
                 new byte[]{1, 2, 3});
     }
 
-    // validateFile — null и пустой файл
-
-    /**
-     * null файл — сразу возвращаем FILE_EMPTY, до Tika не доходим.
-     */
     @Test
-    void shouldReturnFileEmpty_whenFileIsNull() {
+    @DisplayName("validateFile - возвращает FILE_EMPTY при отсутствии файла")
+    void validateFile_shouldReturnFileEmpty_whenFileIsNull() {
+        // given / when
         Optional<String> result = fileValidator.validateFile(null);
 
+        // then
         assertThat(result).contains(ValidationMessages.FILE_EMPTY);
         verifyNoInteractions(tikaFileDetector);
     }
 
-    /**
-     * Файл без содержимого — то же поведение, что и null.
-     */
     @Test
-    void shouldReturnFileEmpty_whenFileHasNoContent() {
+    @DisplayName("validateFile - возвращает FILE_EMPTY для файла без содержимого")
+    void validateFile_shouldReturnFileEmpty_whenFileHasNoContent() {
+        // given
         MockMultipartFile file = new MockMultipartFile("file", new byte[0]);
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).contains(ValidationMessages.FILE_EMPTY);
         verifyNoInteractions(tikaFileDetector);
     }
 
-    // validateFile — имя и расширение
-
-    /**
-     * Файл без имени — не можем определить тип, возвращаем FILE_TYPE_UNKNOWN.
-     */
     @Test
-    void shouldReturnTypeUnknown_whenFilenameIsBlank() {
+    @DisplayName("validateFile - возвращает FILE_TYPE_UNKNOWN для пустого имени файла")
+    void validateFile_shouldReturnTypeUnknown_whenFilenameIsBlank() {
+        // given
         MockMultipartFile file = new MockMultipartFile(
                 "file",
                 "",
                 "application/pdf",
                 new byte[]{1, 2, 3});
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
     }
 
-    /**
-     * Файл без расширения — не можем проверить допустимость типа.
-     */
     @Test
-    void shouldReturnTypeUnknown_whenFileHasNoExtension() {
+    @DisplayName("validateFile - возвращает FILE_TYPE_UNKNOWN для имени без расширения")
+    void validateFile_shouldReturnTypeUnknown_whenFileHasNoExtension() {
+        // given
         MockMultipartFile file = new MockMultipartFile(
                 "file",
                 "somefile",
                 "application/pdf",
                 new byte[]{1, 2, 3});
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
     }
 
-    /**
-     * Клиент прислал общий Content-Type (как Swagger UI) - тип определяется по содержимому, файл принимается.
-     */
     @Test
-    void shouldReturnEmpty_whenClientContentTypeIsGeneric() {
+    @DisplayName("validateFile - принимает PDF при общем Content-Type от клиента")
+    void validateFile_shouldAcceptPdf_whenClientContentTypeIsGeneric() {
+        // given
         MockMultipartFile file = new MockMultipartFile(
                 "file",
                 "document.pdf",
@@ -121,148 +119,145 @@ class FileValidatorTest {
 
         when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("application/pdf");
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).isEmpty();
     }
 
-    // validateFile — недопустимый тип
-
-    /**
-     * .exe файл — запрещённый тип, сообщение об ошибке содержит расширение
-     */
     @Test
-    void shouldReturnTypeNotAllowed_whenFileIsExecutable() {
+    @DisplayName("validateFile - отклоняет расширение exe до определения MIME-типа")
+    void validateFile_shouldReportDisallowedExtension_whenExtensionIsExe() {
+        // given
         var file = new MockMultipartFile(
                 "file",
                 "example.exe",
                 "application/x-msdownload",
                 new byte[]{1, 2, 3});
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).hasValueSatisfying(msg -> assertThat(msg).contains("exe"));
         verifyNoInteractions(tikaFileDetector);
     }
 
-    /**
-     * Файл с null именем — не можем определить тип.
-     */
     @Test
-    void shouldReturnTypeUnknown_whenFilenameIsNull() {
+    @DisplayName("validateFile - возвращает FILE_TYPE_UNKNOWN, если имя файла равно null")
+    void validateFile_shouldReturnTypeUnknown_whenFilenameIsNull() {
+        // given
         MockMultipartFile file = new MockMultipartFile(
                 "file",
                 null,
                 "application/pdf",
                 new byte[]{1, 2, 3});
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
         verifyNoInteractions(tikaFileDetector);
     }
 
-    // validateFile — несоответствие сигнатуры
-
-    /**
-     * PNG переименован в .pdf — Tika видит реальную сигнатуру и отклоняет файл.
-     * Защита от обхода фильтра через переименование
-     */
     @Test
-    void shouldReturnTypeNotAllowed_whenFileIsRenamedToWrongExtension() {
+    @DisplayName("validateFile - отклоняет файл с расширением PDF и определённым типом PNG")
+    void validateFile_shouldReturnTypeNotAllowed_whenDetectedTypeDoesNotMatchExtension() {
+        // given
         MockMultipartFile file = validPdfFile;
 
         when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("image/png");
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).contains(String.format(ValidationMessages.FILE_TYPE_NOT_ALLOWED, "pdf", "image/png"));
     }
 
 
-    // validateFile — успешная валидация
-
-    /**
-     * Валидный PDF — расширение и тип по содержимому совпадают, ошибок нет
-     */
     @Test
-    void shouldReturnEmpty_whenFilePassesAllChecks() {
+    @DisplayName("validateFile - принимает файл, если расширение и определённый MIME-тип совпадают")
+    void validateFile_shouldReturnEmpty_whenFilePassesAllChecks() {
+        // given
         MockMultipartFile file = validPdfFile;
 
         when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("application/pdf");
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).isEmpty();
 
         verify(tikaFileDetector).detectContentType(any(), eq("document.pdf"));
     }
 
-    // validateFile — обработка исключений
-
-    /**
-     * IOException при чтении байтов — возвращаем FILE_PROCESSING_ERROR, не пробрасываем.
-     * MockMultipartFile мокируется вручную — единственный способ заставить getBytes() бросить IOException
-     */
     @Test
-    void shouldReturnProcessingError_whenReadingFileBytesThrowsIOException() throws Exception {
+    @DisplayName("validateFile - возвращает FILE_PROCESSING_ERROR при ошибке чтения файла")
+    void validateFile_shouldReturnProcessingError_whenReadingFileFails() throws Exception {
+        // given
         MockMultipartFile file = mock(MockMultipartFile.class);
 
         when(file.isEmpty()).thenReturn(false);
         when(file.getOriginalFilename()).thenReturn("document.pdf");
         when(file.getBytes()).thenThrow(new IOException());
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).contains(ValidationMessages.FILE_PROCESSING_ERROR);
     }
 
-    /**
-     * Неожиданное исключение от TikaFileDetector — не пробрасываем наружу,
-     * возвращаем FILE_PROCESSING_ERROR.
-     */
     @Test
-    void shouldReturnProcessingError_whenTikaThrowsUnexpectedException() {
+    @DisplayName("validateFile - возвращает FILE_PROCESSING_ERROR при ошибке определения MIME-типа")
+    void validateFile_shouldReturnProcessingError_whenTypeDetectionFails() {
+        // given
         MockMultipartFile file = validPdfFile;
 
         when(tikaFileDetector.detectContentType(any(), any()))
                 .thenThrow(new RuntimeException());
 
+        // when
         Optional<String> result = fileValidator.validateFile(file);
 
+        // then
         assertThat(result).contains(ValidationMessages.FILE_PROCESSING_ERROR);
     }
 
-    // isValid — Bean Validation интеграция
-
-    /**
-     * Невалидный файл — isValid возвращает false и регистрирует нарушение в контексте.
-     */
     @Test
-    void shouldReturnFalse_andRegisterViolation_whenFileIsInvalid() {
+    @DisplayName("isValid - возвращает false и регистрирует нарушение для пустого файла")
+    void isValid_shouldRegisterViolation_whenFileIsInvalid() {
+        // given
         MockMultipartFile file = new MockMultipartFile("file", new byte[0]);
 
         when(constraintValidatorContext.buildConstraintViolationWithTemplate(any()))
                 .thenReturn(violationBuilder);
 
+        // when
         boolean result = fileValidator.isValid(file, constraintValidatorContext);
 
+        // then
         assertThat(result).isFalse();
         verify(constraintValidatorContext).disableDefaultConstraintViolation();
         verify(constraintValidatorContext).buildConstraintViolationWithTemplate(any());
     }
 
-    /**
-     * Валидный файл — isValid возвращает true, контекст не трогается.
-     */
     @Test
-    void shouldReturnTrue_andNotTouchContext_whenFileIsValid() {
+    @DisplayName("isValid - возвращает true без регистрации нарушений для валидного файла")
+    void isValid_shouldReturnTrueWithoutViolations_whenFileIsValid() {
+        // given
         MockMultipartFile file = validPdfFile;
 
         when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("application/pdf");
 
+        // when
         boolean result = fileValidator.isValid(file, constraintValidatorContext);
 
+        // then
         assertThat(result).isTrue();
         verifyNoInteractions(constraintValidatorContext);
     }

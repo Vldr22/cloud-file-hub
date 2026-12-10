@@ -1,9 +1,10 @@
 package org.resume.s3filemanager.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.github.javafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,6 +32,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@DisplayName("OutboxEventProcessor - отправка outbox-событий и обработка ошибок")
 class OutboxEventProcessorTest {
 
     private static final Faker FAKER = new Faker();
@@ -71,16 +73,17 @@ class OutboxEventProcessorTest {
                 .build();
     }
 
-    /**
-     * Успешная отправка — статус меняется на SENT, sentAt устанавливается.
-     */
     @Test
-    void shouldMarkAsSent_whenKafkaSendSucceeds() throws JsonProcessingException {
+    @DisplayName("process - сохраняет статус SENT и время успешной отправки")
+    void process_shouldMarkAsSent_whenKafkaSendSucceeds() throws JacksonException {
+        // given
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
 
+        // when
         outboxEventProcessor.process(outboxEvent);
 
+        // then
         assertThat(outboxEvent.getStatus()).isEqualTo(OutboxStatus.SENT);
         assertThat(outboxEvent.getSentAt()).isNotNull();
         assertThat(outboxEvent.getSentAt()).isBefore(Instant.now().plusSeconds(1));
@@ -89,11 +92,10 @@ class OutboxEventProcessorTest {
         verify(outboxRepository).save(outboxEvent);
     }
 
-    /**
-     * Ошибка Kafka — retry count увеличивается, nextRetryAt обновляется.
-     */
     @Test
-    void shouldIncrementRetryCount_whenKafkaSendFails() throws JsonProcessingException {
+    @DisplayName("process - увеличивает счётчик и планирует повтор при ошибке Kafka")
+    void process_shouldIncrementRetryCount_whenKafkaSendFails() throws JacksonException {
+        // given
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
         doThrow(new KafkaSendException(new RuntimeException(), 1L))
@@ -101,8 +103,10 @@ class OutboxEventProcessorTest {
         when(outboxProperties.getMaxRetryCount()).thenReturn(3);
         when(outboxProperties.getBaseBackoffMinutes()).thenReturn(5L);
 
+        // when
         outboxEventProcessor.process(outboxEvent);
 
+        // then
         assertThat(outboxEvent.getStatus()).isEqualTo(OutboxStatus.PENDING);
         assertThat(outboxEvent.getRetryCount()).isEqualTo(1);
         assertThat(outboxEvent.getNextRetryAt()).isAfter(Instant.now());
@@ -110,13 +114,12 @@ class OutboxEventProcessorTest {
         verify(outboxRepository).save(outboxEvent);
     }
 
-    /**
-     * Достигнут лимит retry — статус меняется на FAILED, файл получает ERROR.
-     */
     @Test
-    void shouldMarkAsFailed_whenMaxRetryCountReached() throws JsonProcessingException {
+    @DisplayName("process - сохраняет FAILED и переводит файл в ERROR после исчерпания попыток")
+    void process_shouldMarkAsFailed_whenAllRetriesAreExhausted() throws JacksonException {
+        // given
         FileMetadata file = FileMetadata.builder().id(FILE_ID).build();
-        outboxEvent.setRetryCount(2);
+        outboxEvent.setRetryCount(3);
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
         doThrow(new KafkaSendException(new RuntimeException(), FILE_ID))
@@ -124,21 +127,46 @@ class OutboxEventProcessorTest {
         when(outboxProperties.getMaxRetryCount()).thenReturn(3);
         when(fileMetadataRepository.findById(FILE_ID)).thenReturn(Optional.of(file));
 
+        // when
         outboxEventProcessor.process(outboxEvent);
 
+        // then
         assertThat(outboxEvent.getStatus()).isEqualTo(OutboxStatus.FAILED);
-        assertThat(outboxEvent.getRetryCount()).isEqualTo(3);
+        assertThat(outboxEvent.getRetryCount()).isEqualTo(4);
         assertThat(file.getScanStatus()).isEqualTo(ScanStatus.ERROR);
 
         verify(outboxRepository).save(outboxEvent);
     }
 
-    /**
-     * Файл удалён до исчерпания retry — событие всё равно помечается FAILED.
-     */
     @Test
-    void shouldMarkAsFailed_whenFileAlreadyDeleted() throws JsonProcessingException {
+    @DisplayName("process - планирует последний повтор, когда счётчик достигает лимита")
+    void process_shouldScheduleRetry_whenRetryCountEqualsMax() throws JacksonException {
+        // given
         outboxEvent.setRetryCount(2);
+        when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
+                .thenReturn(fileUploadEvent);
+        doThrow(new KafkaSendException(new RuntimeException(), FILE_ID))
+                .when(fileEventProducer).sendFileUploadEvent(any());
+        when(outboxProperties.getMaxRetryCount()).thenReturn(3);
+        when(outboxProperties.getBaseBackoffMinutes()).thenReturn(5L);
+
+        // when
+        outboxEventProcessor.process(outboxEvent);
+
+        // then
+        assertThat(outboxEvent.getStatus()).isEqualTo(OutboxStatus.PENDING);
+        assertThat(outboxEvent.getRetryCount()).isEqualTo(3);
+        assertThat(outboxEvent.getNextRetryAt()).isAfter(Instant.now());
+
+        verify(outboxRepository).save(outboxEvent);
+        verifyNoInteractions(fileMetadataRepository);
+    }
+
+    @Test
+    @DisplayName("process - сохраняет FAILED после исчерпания попыток, если файл уже удалён")
+    void process_shouldMarkAsFailed_whenFileAlreadyDeleted() throws JacksonException {
+        // given
+        outboxEvent.setRetryCount(3);
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
         doThrow(new KafkaSendException(new RuntimeException(), FILE_ID))
@@ -146,26 +174,29 @@ class OutboxEventProcessorTest {
         when(outboxProperties.getMaxRetryCount()).thenReturn(3);
         when(fileMetadataRepository.findById(FILE_ID)).thenReturn(Optional.empty());
 
+        // when
         outboxEventProcessor.process(outboxEvent);
 
+        // then
         assertThat(outboxEvent.getStatus()).isEqualTo(OutboxStatus.FAILED);
 
         verify(outboxRepository).save(outboxEvent);
     }
 
-    /**
-     * Ошибка десериализации — retry count увеличивается.
-     */
     @Test
-    void shouldIncrementRetryCount_whenDeserializationFails() throws JsonProcessingException {
+    @DisplayName("process - увеличивает счётчик и сохраняет PENDING при ошибке десериализации")
+    void process_shouldIncrementRetryCount_whenDeserializationFails() throws JacksonException {
+        // given
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
-                .thenThrow(new JsonProcessingException("error") {
+                .thenThrow(new JacksonException("error") {
                 });
         when(outboxProperties.getMaxRetryCount()).thenReturn(3);
         when(outboxProperties.getBaseBackoffMinutes()).thenReturn(5L);
 
+        // when
         outboxEventProcessor.process(outboxEvent);
 
+        // then
         assertThat(outboxEvent.getRetryCount()).isEqualTo(1);
         assertThat(outboxEvent.getStatus()).isEqualTo(OutboxStatus.PENDING);
 
@@ -173,11 +204,10 @@ class OutboxEventProcessorTest {
         verify(outboxRepository).save(outboxEvent);
     }
 
-    /**
-     * Exponential backoff — задержка увеличивается с каждым retry.
-     */
     @Test
-    void shouldApplyExponentialBackoff_whenRetrying() throws JsonProcessingException {
+    @DisplayName("process - назначает первый повтор с задержкой больше девяти минут при базовой задержке пять минут")
+    void process_shouldScheduleFirstRetryWithBackoff_whenKafkaSendFails() throws JacksonException {
+        // given
         when(objectMapper.readValue(any(String.class), eq(FileUploadEvent.class)))
                 .thenReturn(fileUploadEvent);
         doThrow(new KafkaSendException(new RuntimeException(), 1L))
@@ -185,9 +215,11 @@ class OutboxEventProcessorTest {
         when(outboxProperties.getMaxRetryCount()).thenReturn(3);
         when(outboxProperties.getBaseBackoffMinutes()).thenReturn(5L);
 
+        // when
         outboxEventProcessor.process(outboxEvent);
         Instant nextRetryAfterFirst = outboxEvent.getNextRetryAt();
 
+        // then
         assertThat(nextRetryAfterFirst).isAfter(Instant.now().plusSeconds(9 * 60));
 
         verify(outboxRepository).save(outboxEvent);

@@ -5,17 +5,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.resume.common.model.FileScanResult;
 import org.resume.common.model.ScanStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Сервис для обработки результатов антивирусного сканирования.
- * <p>
- * Обрабатывает различные статусы сканирования:
- * <ul>
- *   <li>CLEAN — обновляет статус в БД</li>
- *   <li>INFECTED — удаляет файл из S3 и обновляет статус в БД</li>
- *   <li>ERROR — обновляет статус в БД</li>
- * </ul>
+ * Применяет результаты антивирусной проверки и блокирует заражённые файлы.
  */
 @Slf4j
 @Service
@@ -26,11 +18,9 @@ public class FileScanResultService {
     private final YandexStorageService yandexStorageService;
 
     /**
-     * Обрабатывает результат сканирования файла.
-     *
-     * @param result результат сканирования от antivirus-service
+     * Обновляет статус файла; заражённый объект блокируется в БД до удаления из S3.
+     * Общей транзакции между БД и S3 нет, поэтому сбой удаления оставляет файл заблокированным.
      */
-    @Transactional
     public void processScanResult(FileScanResult result) {
         String s3Key = result.getS3Key();
         ScanStatus status = result.getStatus();
@@ -43,7 +33,7 @@ public class FileScanResultService {
     }
 
     /**
-     * Обрабатывает заражённый файл: удаляет из S3 и обновляет статус.
+     * Сначала блокирует заражённый файл в БД, затем удаляет объект из S3.
      */
     private void handleInfectedFile(FileScanResult result) {
         String s3Key = result.getS3Key();
@@ -51,16 +41,15 @@ public class FileScanResultService {
         log.warn("Infected file detected: s3Key={}, virus={}",
                 s3Key, result.getVirusName());
 
+        fileMetadataService.updateScanStatus(s3Key, ScanStatus.INFECTED);
+
         try {
             yandexStorageService.deleteFileYandexS3(s3Key);
             log.debug("Infected file deleted from S3: s3Key={}", s3Key);
 
-            fileMetadataService.updateScanStatus(s3Key, ScanStatus.INFECTED);
-
         } catch (Exception e) {
-            log.error("Failed to handle infected file: s3Key={}, error={}",
-                    s3Key, e.getMessage());
-            fileMetadataService.updateScanStatus(s3Key, ScanStatus.INFECTED);
+            log.error("Infected file blocked but S3 deletion failed, orphan object left: s3Key={}",
+                    s3Key, e);
         }
     }
 }

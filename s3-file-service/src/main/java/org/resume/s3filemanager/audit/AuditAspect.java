@@ -9,9 +9,15 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.resume.s3filemanager.constant.SecurityConstants;
 import org.resume.s3filemanager.dto.RegisterRequest;
 import org.resume.s3filemanager.enums.CommonResponseStatus;
+import org.resume.s3filemanager.security.AuthenticatedUser;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * Публикует события аудита для методов, помеченных {@link Auditable}.
+ */
 @Slf4j
 @Aspect
 @Component
@@ -20,6 +26,9 @@ public class AuditAspect {
 
     private final AuditEventPublisher auditEventPublisher;
 
+    /**
+     * Публикует результат выполнения метода и повторно выбрасывает исходное исключение при ошибке.
+     */
     @Around("@annotation(org.resume.s3filemanager.audit.Auditable)")
     public Object auditOperation(ProceedingJoinPoint joinPoint) throws Throwable {
 
@@ -28,13 +37,14 @@ public class AuditAspect {
 
         AuditOperation operation = auditable.operation();
         ResourceType resourceType = auditable.resourceType();
+        String actorUsername = getActorUsername();
 
         try {
             Object result = joinPoint.proceed();
 
             String resourceId = extractResourceId(joinPoint.getArgs());
             auditEventPublisher.publish(
-                    this,
+                    actorUsername,
                     operation,
                     resourceType,
                     resourceId,
@@ -47,7 +57,7 @@ public class AuditAspect {
         } catch (Throwable e) {
             String resourceId = extractResourceId(joinPoint.getArgs());
             auditEventPublisher.publish(
-                    this,
+                    actorUsername,
                     operation,
                     resourceType,
                     resourceId,
@@ -58,8 +68,20 @@ public class AuditAspect {
         }
     }
 
+    private String getActorUsername() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return SecurityConstants.ANONYMOUS;
+        }
+
+        Object principal = authentication.getPrincipal();
+        return principal instanceof AuthenticatedUser user
+                ? user.username()
+                : SecurityConstants.ANONYMOUS;
+    }
+
     /**
-     * Идентификатор ресурса: имя файла, username из RegisterRequest или первый String параметр.
+     * Ищет идентификатор ресурса среди аргументов; если не находит, возвращает {@link SecurityConstants#UNKNOWN}.
      */
     private String extractResourceId(Object[] args) {
         for (Object arg : args) {

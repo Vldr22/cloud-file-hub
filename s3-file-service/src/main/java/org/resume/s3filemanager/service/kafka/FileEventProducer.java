@@ -14,10 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Producer для отправки событий загрузки файлов в Kafka.
- * <p>
- * Использует синхронную отправку с таймаутом для гарантии доставки.
- * Вызывается только через OutboxService.
+ * Синхронно отправляет события загрузки файлов в Kafka с ограниченным ожиданием.
  */
 @Slf4j
 @Service
@@ -30,6 +27,9 @@ public class FileEventProducer {
     private final KafkaTemplate<String, FileUploadEvent> kafkaTemplate;
     private final KafkaProperties kafkaProperties;
 
+    /**
+     * Отправляет событие в Kafka и выбрасывает {@link KafkaSendException} при ошибке или таймауте.
+     */
     public void sendFileUploadEvent(FileUploadEvent event) {
         String topic = kafkaProperties.getTopics().getFileUploadEvents();
 

@@ -4,6 +4,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.resume.s3filemanager.constant.ErrorMessages;
 import org.springframework.stereotype.Component;
 
+/**
+ * Формирует общее сообщение для ошибок без специализированной стратегии.
+ */
 @Slf4j
 @Component
 public class DefaultErrorStrategy implements ErrorResponseStrategy {

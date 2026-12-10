@@ -18,12 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST контроллер для публичного доступа к списку файлов.
- * <p>
- * Предоставляет постраничный список всех файлов в системе
- * без требования аутентификации.
- *
- * @see FilePaginationService
+ * Предоставляет публичный постраничный список файлов.
  */
 @RestController
 @RequestMapping(ApiPaths.HOME)
@@ -33,6 +28,9 @@ public class HomeController {
 
     private final FilePaginationService filePaginationService;
 
+    /**
+     * Возвращает публичную страницу файлов.
+     */
     @Operation(summary = "Список файлов", description = "Постраничный список всех файлов без аутентификации")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешно"),

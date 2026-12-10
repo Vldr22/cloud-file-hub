@@ -7,7 +7,7 @@ import org.resume.s3filemanager.dto.FileResponse;
 import org.resume.s3filemanager.entity.FileMetadata;
 
 /**
- * Маппинг метаданных файла в DTO.
+ * Преобразует метаданные файла в DTO ответа.
  */
 @Mapper(config = MapStructConfig.class)
 public interface FileMapper {

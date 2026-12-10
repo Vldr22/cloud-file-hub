@@ -11,9 +11,15 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.util.List;
 
+/**
+ * Предоставляет запросы к событиям, ожидающим доставки из outbox.
+ */
 @Repository
 public interface OutboxRepository extends JpaRepository<OutboxEvent, Long> {
 
+    /**
+     * Выбирает события с наступившим сроком повтора в порядке их создания.
+     */
     @Query("SELECT e FROM OutboxEvent e WHERE e.status = :status AND e.nextRetryAt <= :now ORDER BY e.createdAt ASC")
     List<OutboxEvent> findPendingEvents(
             @Param("status") OutboxStatus status,

@@ -3,10 +3,14 @@ package org.resume.s3filemanager.service.file;
 import com.github.javafaker.Faker;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.resume.common.model.ScanStatus;
 import org.resume.s3filemanager.BaseIntegrationTest;
+import org.resume.s3filemanager.audit.AuditOperation;
+import org.resume.s3filemanager.constant.ApiPaths;
 import org.resume.s3filemanager.constant.MdcConstants;
+import org.resume.s3filemanager.entity.AuditLog;
 import org.resume.s3filemanager.entity.FileMetadata;
 import org.resume.s3filemanager.entity.User;
 import org.resume.s3filemanager.enums.FileUploadStatus;
@@ -18,20 +22,36 @@ import org.resume.s3filemanager.repository.UserRepository;
 import org.resume.s3filemanager.security.AuthenticatedUser;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyExistsException;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@DisplayName("FileFacadeService - загрузка, скачивание, удаление файлов и аудит")
 class FileFacadeServiceIT extends BaseIntegrationTest {
 
     private static final Faker FAKER = new Faker();
@@ -51,6 +71,9 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
 
     @Autowired
     private S3Client yandexS3Client;
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
 
     private User user;
     private AuthenticatedUser authenticatedUser;
@@ -72,8 +95,10 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
         authenticatedUser = new AuthenticatedUser(user.getUsername(), user.getRole());
 
         MDC.put(MdcConstants.REQUEST_ID, UUID.randomUUID().toString());
-        MDC.put(MdcConstants.USERNAME, user.getUsername());
         MDC.put(MdcConstants.IP_ADDRESS, "127.0.0.1");
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(authenticatedUser, null, List.of())
+        );
 
         byte[] imageBytes = Objects.requireNonNull(getClass().getClassLoader()
                 .getResourceAsStream("fixtures/java_black.png")).readAllBytes();
@@ -95,15 +120,16 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
     @AfterEach
     void tearDown() {
         MDC.clear();
+        SecurityContextHolder.clearContext();
     }
 
-    /**
-     * Загрузка файла: файл в S3, метаданные в БД.
-     */
     @Test
-    void shouldUploadFile_andSaveMetadata() {
+    @DisplayName("uploadFile - сохраняет метаданные загруженного файла со статусом PENDING_SCAN")
+    void uploadFile_shouldSavePendingScanMetadata_whenUploadSucceeds() {
+        // given / when
         fileFacadeService.uploadFile(multipartFile, authenticatedUser);
 
+        // then
         assertThat(fileMetadataRepository.findAll()).hasSize(1);
 
         FileMetadata saved = fileMetadataRepository.findAll().getFirst();
@@ -113,49 +139,66 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
         assertThat(saved.getUser().getId()).isEqualTo(user.getId());
     }
 
-    /**
-     * Скачивание файла возвращает правильное содержимое.
-     */
     @Test
-    void shouldDownloadFile_withCorrectContent() throws IOException {
+    @DisplayName("download - возвращает редирект на подписанную ссылку, по которой доступны исходные байты")
+    void download_shouldRedirectToFileInStorage_whenFileIsClean() throws Exception {
+        // given
         fileFacadeService.uploadFile(multipartFile, authenticatedUser);
-
         String uniqueName = fileMetadataRepository.findAll().getFirst().getUniqueName();
         markAsClean(uniqueName);
-        var response = fileFacadeService.downloadFile(uniqueName);
 
-        assertThat(response.getContent()).isEqualTo(multipartFile.getBytes());
-        assertThat(response.getContentType()).isEqualTo("image/png");
+        // when / then
+        var result = MockMvcBuilders.webAppContextSetup(webApplicationContext).build()
+                .perform(get(ApiPaths.FILES + "/{uniqueName}", uniqueName))
+                .andExpect(status().isFound())
+                .andExpect(header().exists(HttpHeaders.LOCATION))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andReturn();
+
+        // then
+        URI link = URI.create(result.getResponse().getHeader(HttpHeaders.LOCATION));
+        HttpRequest request = HttpRequest.newBuilder(link).timeout(Duration.ofSeconds(5)).GET().build();
+        try (HttpClient httpClient = HttpClient.newHttpClient()) {
+            var response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.body()).isEqualTo(multipartFile.getBytes());
+        }
     }
 
-    /**
-     * Удаление файла убирает метаданные из БД.
-     */
     @Test
-    void shouldDeleteFile_andRemoveMetadata() {
+    @DisplayName("deleteFile - удаляет метаданные ранее загруженного файла")
+    void deleteFile_shouldRemoveMetadata_whenFileExists() {
+        // given
         fileFacadeService.uploadFile(multipartFile, authenticatedUser);
-
         String uniqueName = fileMetadataRepository.findAll().getFirst().getUniqueName();
+
+        // when
         fileFacadeService.deleteFile(uniqueName, authenticatedUser);
 
+        // then
         assertThat(fileMetadataRepository.findByUniqueName(uniqueName)).isEmpty();
     }
 
-    /**
-     * Аудит: после upload, download и delete в БД появляются записи.
-     */
     @Test
-    void shouldCreateAuditLogs_forUploadDownloadDelete() {
+    @DisplayName("Аудит - сохраняет записи загрузки, выдачи ссылки и удаления для пользователя")
+    void audit_shouldSaveThreeUserRecords_whenFileLifecycleCompletes() {
+        // given / when
         fileFacadeService.uploadFile(multipartFile, authenticatedUser);
 
         String uniqueName = fileMetadataRepository.findAll().getFirst().getUniqueName();
         markAsClean(uniqueName);
 
-        fileFacadeService.downloadFile(uniqueName);
+        fileFacadeService.createDownloadLink(uniqueName);
         fileFacadeService.deleteFile(uniqueName, authenticatedUser);
 
+        // then
         await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
-                assertThat(auditLogRepository.count()).isEqualTo(3));
+                assertThat(auditLogRepository.findAll())
+                        .extracting(AuditLog::getUsername, AuditLog::getOperation)
+                        .containsExactlyInAnyOrder(
+                                tuple(user.getUsername(), AuditOperation.FILE_UPLOAD),
+                                tuple(user.getUsername(), AuditOperation.FILE_DOWNLOAD),
+                                tuple(user.getUsername(), AuditOperation.FILE_DELETE)));
     }
 
     /**

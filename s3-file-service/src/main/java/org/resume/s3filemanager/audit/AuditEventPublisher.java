@@ -3,16 +3,15 @@ package org.resume.s3filemanager.audit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.resume.s3filemanager.constant.MdcConstants;
-import org.resume.s3filemanager.constant.SecurityConstants;
 import org.resume.s3filemanager.enums.CommonResponseStatus;
 import org.slf4j.MDC;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
+
 /**
- * Сервис для публикации событий аудита.
- * <p>
- * Извлекает контекстную информацию из MDC и создает события аудита.
+ * Создаёт события аудита с контекстом текущего запроса и публикует их.
  */
 @Slf4j
 @Service
@@ -22,9 +21,9 @@ public class AuditEventPublisher {
     private final ApplicationEventPublisher eventPublisher;
 
     /**
-     * Публикует событие аудита с извлечением контекста из MDC.
+     * Публикует событие аудита с request ID и IP из MDC.
      */
-    public void publish(Object source,
+    public void publish(String actorUsername,
                         AuditOperation operation,
                         ResourceType resourceType,
                         String resourceId,
@@ -32,19 +31,18 @@ public class AuditEventPublisher {
                         String details) {
         try {
             String requestId = MDC.get(MdcConstants.REQUEST_ID);
-            String username = MDC.get(MdcConstants.USERNAME);
             String ipAddress = MDC.get(MdcConstants.IP_ADDRESS);
 
             AuditEvent event = new AuditEvent(
-                    source,
                     requestId,
-                    username != null ? username : SecurityConstants.ANONYMOUS,
+                    actorUsername,
                     ipAddress,
                     operation,
                     resourceType,
                     resourceId,
                     status,
-                    details
+                    details,
+                    Instant.now()
             );
 
             eventPublisher.publishEvent(event);
@@ -53,17 +51,5 @@ public class AuditEventPublisher {
         } catch (Exception e) {
             log.error("Failed to publish audit event", e);
         }
-    }
-
-    /**
-     * Публикует событие о неудачной операции с информацией об исключении.
-     */
-    public void publishFailure(Object source,
-                               AuditOperation operation,
-                               ResourceType resourceType,
-                               String resourceId,
-                               Exception exception) {
-        publish(source, operation, resourceType, resourceId,
-                CommonResponseStatus.ERROR, exception.getMessage());
     }
 }

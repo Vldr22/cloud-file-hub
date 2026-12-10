@@ -15,17 +15,13 @@ import org.resume.s3filemanager.enums.UserStatus;
 import org.resume.s3filemanager.service.admin.AdminAuditService;
 import org.resume.s3filemanager.service.admin.AdminFileService;
 import org.resume.s3filemanager.service.admin.AdminUserService;
-import org.resume.s3filemanager.service.kafka.RetryDLTService;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * REST контроллер для административных операций.
- * <p>
- * Предоставляет API для управления пользователями и просмотра журнала аудита.
- * Доступен только администраторам.
+ * Обрабатывает административные запросы к пользователям, файлам и журналу аудита.
  */
 @RestController
 @RequestMapping(ApiPaths.ADMIN)
@@ -36,8 +32,10 @@ public class AdminController {
     private final AdminUserService adminUserService;
     private final AdminAuditService adminAuditService;
     private final AdminFileService adminFileService;
-    private final RetryDLTService retryDLTService;
 
+    /**
+     * Возвращает страницу записей аудита по заданным фильтрам.
+     */
     @Operation(summary = "Журнал аудита", description = "Возвращает логи с фильтрацией по пользователю, операции, статусу и дате")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешно"),
@@ -54,6 +52,9 @@ public class AdminController {
         return CommonResponse.success(PageResponse.from(adminAuditService.getAuditLogs(filter, pageable)));
     }
 
+    /**
+     * Возвращает страницу пользователей.
+     */
     @Operation(summary = "Список пользователей", description = "Возвращает всех пользователей с пагинацией")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешно"),
@@ -67,6 +68,9 @@ public class AdminController {
         return CommonResponse.success(PageResponse.from(adminUserService.getUsers(pageable)));
     }
 
+    /**
+     * Изменяет статус пользователя.
+     */
     @Operation(summary = "Изменить статус пользователя", description = "Меняет статус (ACTIVE/BLOCKED). При блокировке инвалидирует токен")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Статус изменён"),
@@ -81,6 +85,9 @@ public class AdminController {
         return CommonResponse.success(adminUserService.changeStatus(userId, status));
     }
 
+    /**
+     * Изменяет статус загрузки файлов пользователя.
+     */
     @Operation(summary = "Изменить статус загрузки", description = "Меняет лимит загрузки файлов (UNLIMITED/NOT_UPLOADED/FILE_UPLOADED)")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Статус изменён"),
@@ -95,7 +102,10 @@ public class AdminController {
         return CommonResponse.success(adminUserService.changeFileUploadStatus(userId, uploadStatus));
     }
 
-    @Operation(summary = "Удалить пользователя", description = "Удаляет пользователя и инвалидирует его токен")
+    /**
+     * Удаляет пользователя и связанные с ним файлы.
+     */
+    @Operation(summary = "Удалить пользователя", description = "Удаляет пользователя вместе с его файлами (сначала БД, затем S3) и инвалидирует его токен")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Пользователь удалён"),
             @ApiResponse(responseCode = "401", description = "Токен отсутствует или истёк"),
@@ -109,6 +119,9 @@ public class AdminController {
         adminUserService.deleteUser(userId);
     }
 
+    /**
+     * Возвращает страницу файлов с указанным статусом сканирования.
+     */
     @Operation(summary = "Файлы по статусу сканирования", description = "Возвращает файлы с указанным статусом (PENDING_SCAN/CLEAN/INFECTED/ERROR)")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешно"),
@@ -124,17 +137,9 @@ public class AdminController {
         return CommonResponse.success(PageResponse.from(adminFileService.findAllByScanStatus(scanStatus, pageable)));
     }
 
-    @Operation(summary = "Повторить обработку DLT", description = "Переотправляет все сообщения из Dead Letter Topic для файлов со статусом ERROR")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Сообщения переотправлены"),
-            @ApiResponse(responseCode = "401", description = "Токен отсутствует или истёк"),
-            @ApiResponse(responseCode = "403", description = "Недостаточно прав")
-    })
-    @PostMapping("/files/retry-dlt")
-    public CommonResponse<Integer> retryDlt() {
-        return CommonResponse.success(retryDLTService.retryFailedEvents());
-    }
-
+    /**
+     * Повторно отправляет на сканирование файл в статусе ERROR.
+     */
     @Operation(summary = "Повторить сканирование файла", description = "Отправляет файл на повторное сканирование. Только для статуса ERROR")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Файл отправлен на сканирование"),
@@ -149,6 +154,9 @@ public class AdminController {
         return CommonResponse.success(adminFileService.retryScan(fileId));
     }
 
+    /**
+     * Возвращает количество файлов по статусам сканирования.
+     */
     @Operation(summary = "Статистика файлов", description = "Количество файлов по каждому статусу сканирования")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешно"),
@@ -160,7 +168,10 @@ public class AdminController {
         return CommonResponse.success(adminFileService.getFileStats());
     }
 
-    @Operation(summary = "Удалить файлы по статусу", description = "Для INFECTED — только метаданные (S3 уже очищен). Для остальных — удаляет и из S3, и метаданные")
+    /**
+     * Удаляет файлы с указанным статусом сканирования.
+     */
+    @Operation(summary = "Удалить файлы по статусу", description = "Удаляет метаданные и объекты из S3 для всех файлов с указанным статусом сканирования")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Файлы удалены, в ответе количество удалённых записей"),
             @ApiResponse(responseCode = "401", description = "Токен отсутствует или истёк"),

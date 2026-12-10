@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST контроллер текущего пользователя.
+ * Обрабатывает запросы данных и файлов текущего пользователя.
  */
 @RestController
 @RequestMapping(ApiPaths.USERS)
@@ -32,6 +32,9 @@ public class UserController {
     private final AuthService authService;
     private final FilePaginationService filePaginationService;
 
+    /**
+     * Возвращает данные текущего пользователя.
+     */
     @Operation(summary = "Текущий пользователь", description = "Возвращает имя, роль и статус загрузки по JWT из cookie")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешно"),
@@ -43,6 +46,9 @@ public class UserController {
         return CommonResponse.success(authService.getCurrentUser(authenticatedUser.username()));
     }
 
+    /**
+     * Возвращает страницу файлов текущего пользователя.
+     */
     @Operation(summary = "Мои файлы", description = "Файлы текущего пользователя с любым статусом антивирусной проверки")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Успешно"),

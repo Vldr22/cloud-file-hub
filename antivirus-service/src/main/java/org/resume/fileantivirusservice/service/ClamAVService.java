@@ -12,7 +12,11 @@ import xyz.capybara.clamav.commands.scan.result.ScanResult;
 
 import java.io.InputStream;
 import java.time.Instant;
+import java.util.Collection;
 
+/**
+ * Выполняет антивирусную проверку файла через ClamAV.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -20,6 +24,11 @@ public class ClamAVService {
 
     private final ClamavClient clamavClient;
 
+    /**
+     * Возвращает результат проверки; при недоступности ClamAV выбрасывает техническое исключение.
+     *
+     * @throws ClamAvScanException если проверку не удалось выполнить
+     */
     public FileScanResult scanFile(String s3Key, InputStream inputStream) {
         try {
             ScanResult scanResult = clamavClient.scan(inputStream);
@@ -28,7 +37,10 @@ public class ClamAVService {
                 return buildScanResult(s3Key, ScanStatus.CLEAN, null, null);
 
             } else if (scanResult instanceof ScanResult.VirusFound virusFound) {
-                String virusName = virusFound.getFoundViruses().keySet().iterator().next();
+                String virusName = virusFound.getFoundViruses().values().stream()
+                        .flatMap(Collection::stream)
+                        .findFirst()
+                        .orElseThrow();
                 log.warn("Virus found: s3Key={}, virus={}", s3Key, virusName);
                 return buildScanResult(s3Key, ScanStatus.INFECTED, virusName, null);
 

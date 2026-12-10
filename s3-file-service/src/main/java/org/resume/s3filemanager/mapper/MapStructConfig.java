@@ -5,7 +5,7 @@ import org.mapstruct.MappingConstants;
 import org.mapstruct.ReportingPolicy;
 
 /**
- * Общая конфигурация мапперов: Spring-бины, незаполненное поле DTO считается ошибкой сборки.
+ * Настраивает MapStruct для Spring и запрещает пропуск целевых полей при маппинге.
  */
 @MapperConfig(
         componentModel = MappingConstants.ComponentModel.SPRING,

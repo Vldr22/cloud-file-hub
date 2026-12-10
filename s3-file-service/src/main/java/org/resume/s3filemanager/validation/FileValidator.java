@@ -13,17 +13,8 @@ import java.io.IOException;
 import java.util.Optional;
 
 /**
- * Валидатор файлов с двухуровневой проверкой типа.
- * <p>
- * Выполняет валидацию на основе:
- * <ul>
- *   <li>Расширения файла по whitelist (первый уровень)</li>
- *   <li>Типа, определённого Apache Tika по содержимому, для этого расширения (второй уровень)</li>
- * </ul>
- * Заявленный клиентом Content-Type не учитывается. Защищает от подмены типа файла путем переименования.
- *
- * @see ValidFile
- * @see TikaFileDetector
+ * Проверяет расширение файла и его фактический тип по содержимому.
+ * Заявленный клиентом MIME-тип не используется.
  */
 @Slf4j
 @Component
@@ -32,13 +23,6 @@ public class FileValidator implements ConstraintValidator<ValidFile, MultipartFi
 
     private final TikaFileDetector tikaFileDetector;
 
-    /**
-     * Выполняет Bean Validation проверку файла.
-     *
-     * @param file файл для валидации
-     * @param context контекст валидатора для добавления ошибок
-     * @return true если файл валиден, false в противном случае
-     */
     @Override
     public boolean isValid(MultipartFile file, ConstraintValidatorContext context) {
         Optional<String> error = validateFile(file);
@@ -46,19 +30,7 @@ public class FileValidator implements ConstraintValidator<ValidFile, MultipartFi
     }
 
     /**
-     * Выполняет программную валидацию файла без Bean Validation контекста.
-     * <p>
-     * Используется для пакетной загрузки, где требуется обработка частичного успеха.
-     * Проверяет:
-     * <ul>
-     *   <li>Наличие файла и наличие в нем содержания</li>
-     *   <li>Корректность имени файла и расширения</li>
-     *   <li>Расширение файла является разрешенным</li>
-     *   <li>Тип по содержимому соответствует расширению</li>
-     * </ul>
-     *
-     * @param file файл для валидации
-     * @return Optional с сообщением об ошибке, если файл невалиден; пустой Optional, если валиден
+     * Проверяет файл и возвращает сообщение, если загрузка недопустима.
      */
     public Optional<String> validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {

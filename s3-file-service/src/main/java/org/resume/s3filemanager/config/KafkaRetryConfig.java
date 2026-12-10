@@ -11,11 +11,7 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 
 /**
- * Конфигурация Kafka retry и Dead Letter Topic.
- * <p>
- * N попыток с exponential backoff, после исчерпания сообщение уходит в {@code <topic>.DLT}.
- *
- * @see KafkaProperties
+ * Настраивает повторную обработку сообщений Kafka и отправку неуспешных сообщений в DLT.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -25,6 +21,9 @@ public class KafkaRetryConfig {
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final KafkaProperties kafkaProperties;
 
+    /**
+     * Создаёт обработчик ошибок с exponential backoff и публикацией в DLT.
+     */
     @Bean
     public DefaultErrorHandler errorHandler() {
         return new DefaultErrorHandler(new DeadLetterPublishingRecoverer(kafkaTemplate), createBackOff());
