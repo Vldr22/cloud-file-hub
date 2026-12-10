@@ -110,7 +110,7 @@ jobs:
 
             # Проверка nginx с сертификатами VPS до переключения контейнеров.
             # Подставляем адрес backend только для проверки на пустом сервере.
-            docker-compose -f docker-compose.yml -f docker-compose.observability.yml -f - \
+            docker compose -f docker-compose.yml -f docker-compose.observability.yml -f - \
               run --rm --no-deps -T --entrypoint nginx nginx -t <<'NGINX_CHECK'
             services:
               nginx:
@@ -119,11 +119,11 @@ jobs:
             NGINX_CHECK
 
             # Deploy
-            docker-compose -f docker-compose.yml -f docker-compose.observability.yml pull s3-file-service antivirus-service
-            docker-compose -f docker-compose.yml -f docker-compose.observability.yml up -d --remove-orphans
+            docker compose -f docker-compose.yml -f docker-compose.observability.yml pull s3-file-service antivirus-service
+            docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --remove-orphans
 
             # Compose не пересоздаёт nginx при изменении nginx.conf - перезапуск подхватывает новый конфиг
-            docker-compose -f docker-compose.yml -f docker-compose.observability.yml restart nginx
+            docker compose -f docker-compose.yml -f docker-compose.observability.yml restart nginx
 
             # Чистим неиспользуемые образы
             docker image prune -f
@@ -184,5 +184,5 @@ jobs:
               docker tag "$IMAGE_PREFIX/$SERVICE:previous" "$IMAGE_PREFIX/$SERVICE:latest"
             done
 
-            docker-compose -f docker-compose.yml -f docker-compose.observability.yml up -d s3-file-service antivirus-service
+            docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d s3-file-service antivirus-service
             echo "Rollback complete"
