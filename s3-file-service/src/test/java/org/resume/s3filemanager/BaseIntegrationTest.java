@@ -2,6 +2,7 @@ package org.resume.s3filemanager;
 
 import org.junit.jupiter.api.AfterEach;
 import org.resume.s3filemanager.scheduler.OutboxScheduler;
+import org.resume.s3filemanager.scheduler.ScanRecoveryScheduler;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -22,6 +23,9 @@ public abstract class BaseIntegrationTest {
 
     @MockitoBean
     private OutboxScheduler outboxScheduler;
+
+    @MockitoBean
+    private ScanRecoveryScheduler scanRecoveryScheduler;
 
     // CONSTANTS
     private static final String POSTGRES_IMAGE = "postgres:16-alpine";

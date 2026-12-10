@@ -3,9 +3,11 @@ package org.resume.s3filemanager.service.file;
 import com.github.javafaker.Faker;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.resume.common.model.ScanStatus;
 import org.resume.s3filemanager.BaseIntegrationTest;
+import org.resume.s3filemanager.audit.AuditOperation;
 import org.resume.s3filemanager.constant.ApiPaths;
 import org.resume.s3filemanager.constant.MdcConstants;
 import org.resume.s3filemanager.entity.AuditLog;
@@ -43,11 +45,13 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@DisplayName("FileFacadeService - загрузка, скачивание, удаление файлов и аудит")
 class FileFacadeServiceIT extends BaseIntegrationTest {
 
     private static final Faker FAKER = new Faker();
@@ -119,13 +123,13 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
         SecurityContextHolder.clearContext();
     }
 
-    /**
-     * Загрузка файла: файл в S3, метаданные в БД.
-     */
     @Test
-    void shouldUploadFile_andSaveMetadata() {
+    @DisplayName("uploadFile - сохраняет метаданные загруженного файла со статусом PENDING_SCAN")
+    void uploadFile_shouldSavePendingScanMetadata_whenUploadSucceeds() {
+        // given / when
         fileFacadeService.uploadFile(multipartFile, authenticatedUser);
 
+        // then
         assertThat(fileMetadataRepository.findAll()).hasSize(1);
 
         FileMetadata saved = fileMetadataRepository.findAll().getFirst();
@@ -135,17 +139,15 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
         assertThat(saved.getUser().getId()).isEqualTo(user.getId());
     }
 
-    /**
-     * Проверяет скачивание по ссылке из HTTP-редиректа.
-     */
     @Test
+    @DisplayName("download - возвращает редирект на подписанную ссылку, по которой доступны исходные байты")
     void download_shouldRedirectToFileInStorage_whenFileIsClean() throws Exception {
-        //given
+        // given
         fileFacadeService.uploadFile(multipartFile, authenticatedUser);
         String uniqueName = fileMetadataRepository.findAll().getFirst().getUniqueName();
         markAsClean(uniqueName);
 
-        //when
+        // when / then
         var result = MockMvcBuilders.webAppContextSetup(webApplicationContext).build()
                 .perform(get(ApiPaths.FILES + "/{uniqueName}", uniqueName))
                 .andExpect(status().isFound())
@@ -153,7 +155,7 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andReturn();
 
-        //then
+        // then
         URI link = URI.create(result.getResponse().getHeader(HttpHeaders.LOCATION));
         HttpRequest request = HttpRequest.newBuilder(link).timeout(Duration.ofSeconds(5)).GET().build();
         try (HttpClient httpClient = HttpClient.newHttpClient()) {
@@ -163,24 +165,24 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
         }
     }
 
-    /**
-     * Удаление файла убирает метаданные из БД.
-     */
     @Test
-    void shouldDeleteFile_andRemoveMetadata() {
+    @DisplayName("deleteFile - удаляет метаданные ранее загруженного файла")
+    void deleteFile_shouldRemoveMetadata_whenFileExists() {
+        // given
         fileFacadeService.uploadFile(multipartFile, authenticatedUser);
-
         String uniqueName = fileMetadataRepository.findAll().getFirst().getUniqueName();
+
+        // when
         fileFacadeService.deleteFile(uniqueName, authenticatedUser);
 
+        // then
         assertThat(fileMetadataRepository.findByUniqueName(uniqueName)).isEmpty();
     }
 
-    /**
-     * Проверяет аудит загрузки, выдачи ссылки и удаления файла.
-     */
     @Test
-    void shouldCreateAuditLogs_forUploadDownloadDelete() {
+    @DisplayName("Аудит - сохраняет записи загрузки, выдачи ссылки и удаления для пользователя")
+    void audit_shouldSaveThreeUserRecords_whenFileLifecycleCompletes() {
+        // given / when
         fileFacadeService.uploadFile(multipartFile, authenticatedUser);
 
         String uniqueName = fileMetadataRepository.findAll().getFirst().getUniqueName();
@@ -189,11 +191,14 @@ class FileFacadeServiceIT extends BaseIntegrationTest {
         fileFacadeService.createDownloadLink(uniqueName);
         fileFacadeService.deleteFile(uniqueName, authenticatedUser);
 
+        // then
         await().atMost(5, TimeUnit.SECONDS).untilAsserted(() ->
                 assertThat(auditLogRepository.findAll())
-                        .hasSize(3)
-                        .extracting(AuditLog::getUsername)
-                        .containsOnly(user.getUsername()));
+                        .extracting(AuditLog::getUsername, AuditLog::getOperation)
+                        .containsExactlyInAnyOrder(
+                                tuple(user.getUsername(), AuditOperation.FILE_UPLOAD),
+                                tuple(user.getUsername(), AuditOperation.FILE_DOWNLOAD),
+                                tuple(user.getUsername(), AuditOperation.FILE_DELETE)));
     }
 
     /**

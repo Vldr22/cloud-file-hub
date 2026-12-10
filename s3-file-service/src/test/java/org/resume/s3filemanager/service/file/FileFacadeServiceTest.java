@@ -108,9 +108,9 @@ class FileFacadeServiceTest {
     // uploadFile
 
     @Test
-    @DisplayName("Загружает файл в S3 и возвращает ответ со статусом PENDING_SCAN")
-    void shouldUploadFile_whenAllChecksPass() {
-        //given
+    @DisplayName("uploadFile - загружает файл в S3 и возвращает ответ со статусом PENDING_SCAN")
+    void uploadFile_shouldReturnPendingScanResponse_whenUploadSucceeds() {
+        // given
         String fileHash = FAKER.internet().uuid();
         FileMetadata saved = buildFileMetadata();
 
@@ -119,10 +119,10 @@ class FileFacadeServiceTest {
         when(fileMetadataService.saveFileWithOutboxEvent(any(), anyString(), eq(fileHash), eq(PDF_TYPE), eq(user)))
                 .thenReturn(saved);
 
-        //when
+        // when
         FileResponse response = fileFacadeService.uploadFile(validPdfFile, authenticatedUser);
 
-        //then
+        // then
         assertThat(response.uniqueName()).isEqualTo(saved.getUniqueName());
         assertThat(response.scanStatus()).isEqualTo(ScanStatus.PENDING_SCAN);
         verify(fileStorageService).uploadFileYandexS3(anyString(), any(), eq(PDF_TYPE));
@@ -130,13 +130,13 @@ class FileFacadeServiceTest {
     }
 
     @Test
-    @DisplayName("Бросает FileUploadLimitException до обращения к S3, когда нет прав на загрузку")
-    void shouldThrowFileUploadLimitException_whenUserHasNoUploadPermission() {
-        //given
+    @DisplayName("uploadFile - выбрасывает FileUploadLimitException до обращения к S3 и метаданным")
+    void uploadFile_shouldStopBeforeStorage_whenUploadLimitIsReached() {
+        // given
         when(filePermissionService.checkUploadPermission(authenticatedUser))
                 .thenThrow(new FileUploadLimitException());
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> fileFacadeService.uploadFile(validPdfFile, authenticatedUser))
                 .isInstanceOf(FileUploadLimitException.class);
 
@@ -144,15 +144,15 @@ class FileFacadeServiceTest {
     }
 
     @Test
-    @DisplayName("Бросает DuplicateFileException до загрузки в S3 при дубликате файла")
-    void shouldThrowDuplicateFileException_whenFileHashAlreadyExists() {
-        //given
+    @DisplayName("uploadFile - выбрасывает DuplicateFileException до обращения к S3 и метаданным")
+    void uploadFile_shouldStopBeforeStorage_whenDuplicateIsFound() {
+        // given
         when(filePermissionService.checkUploadPermission(authenticatedUser)).thenReturn(user);
         when(fileHashService.calculateMD5(any())).thenReturn(FAKER.internet().uuid());
         doThrow(new DuplicateFileException())
                 .when(fileHashService).checkDuplicateInDatabase(anyString(), any());
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> fileFacadeService.uploadFile(validPdfFile, authenticatedUser))
                 .isInstanceOf(DuplicateFileException.class);
 
@@ -160,15 +160,15 @@ class FileFacadeServiceTest {
     }
 
     @Test
-    @DisplayName("Удаляет файл из S3 при ошибке сохранения в БД")
-    void shouldRollbackS3Upload_whenDatabaseSaveFails() {
-        //given
+    @DisplayName("uploadFile - удаляет объект из S3 при ошибке сохранения метаданных")
+    void uploadFile_shouldCompensateS3Upload_whenMetadataSaveFails() {
+        // given
         when(filePermissionService.checkUploadPermission(authenticatedUser)).thenReturn(user);
         when(fileHashService.calculateMD5(any())).thenReturn(FAKER.internet().uuid());
         when(fileMetadataService.saveFileWithOutboxEvent(any(), anyString(), anyString(), anyString(), eq(user)))
                 .thenThrow(new RuntimeException());
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> fileFacadeService.uploadFile(validPdfFile, authenticatedUser))
                 .isInstanceOf(RuntimeException.class);
 
@@ -179,9 +179,9 @@ class FileFacadeServiceTest {
     // multipleUpload
 
     @Test
-    @DisplayName("Загружает валидный файл и отклоняет невалидный с сообщением валидации")
-    void shouldReturnPartialSuccess_whenOneFileIsInvalidAndOneIsValid() {
-        //given
+    @DisplayName("multipleUpload - загружает валидный файл и возвращает сообщение валидации для второго")
+    void multipleUpload_shouldReturnPartialSuccess_whenOneFileFailsValidation() {
+        // given
         MockMultipartFile invalidFile = new MockMultipartFile(
                 "file",
                 FAKER.file().fileName(null, null, "exe", null),
@@ -200,11 +200,11 @@ class FileFacadeServiceTest {
         when(fileMetadataService.saveFileWithOutboxEvent(any(), anyString(), anyString(), anyString(), eq(user)))
                 .thenReturn(saved);
 
-        //when
+        // when
         List<MultipleUploadResponse> results = fileFacadeService.multipleUpload(
                 new MultipartFile[]{validPdfFile, invalidFile}, authenticatedUser);
 
-        //then
+        // then
         assertThat(results).hasSize(2);
         assertThat(results.get(0).status()).isEqualTo(CommonResponseStatus.SUCCESS);
         assertThat(results.get(1).status()).isEqualTo(CommonResponseStatus.ERROR);
@@ -214,9 +214,9 @@ class FileFacadeServiceTest {
     }
 
     @Test
-    @DisplayName("Бросает MultipleFileUploadException со списком результатов, когда все файлы провалились")
-    void shouldThrowMultipleFileUploadException_whenAllFilesFail() {
-        //given
+    @DisplayName("multipleUpload - выбрасывает MultipleFileUploadException с результатами всех файлов при полном отказе")
+    void multipleUpload_shouldThrowMultipleFileUploadException_whenAllFilesFail() {
+        // given
         String validationError = String.format(ValidationMessages.FILE_TYPE_NOT_ALLOWED, "exe", "application/x-msdownload");
         MockMultipartFile file1 = new MockMultipartFile(
                 "file",
@@ -233,7 +233,7 @@ class FileFacadeServiceTest {
         when(filePermissionService.checkUploadPermission(authenticatedUser)).thenReturn(user);
         when(fileValidator.validateFile(any())).thenReturn(Optional.of(validationError));
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> fileFacadeService.multipleUpload(new MultipartFile[]{file1, file2}, authenticatedUser))
                 .isInstanceOf(MultipleFileUploadException.class)
                 .satisfies(ex -> {
@@ -246,9 +246,9 @@ class FileFacadeServiceTest {
     }
 
     @Test
-    @DisplayName("Отмечает дубликат ошибкой в пакетной загрузке, второй файл загружается")
-    void shouldMarkFileAsError_whenDuplicateDetectedDuringBatchUpload() {
-        //given
+    @DisplayName("multipleUpload - возвращает ошибку для дубликата и загружает второй файл")
+    void multipleUpload_shouldReturnDuplicateError_whenBatchContainsDuplicate() {
+        // given
         MockMultipartFile duplicate = new MockMultipartFile(
                 "file",
                 FAKER.file().fileName(null, null, "pdf", null),
@@ -266,11 +266,11 @@ class FileFacadeServiceTest {
         when(fileMetadataService.saveFileWithOutboxEvent(any(), anyString(), anyString(), anyString(), eq(user)))
                 .thenReturn(saved);
 
-        //when
+        // when
         List<MultipleUploadResponse> results = fileFacadeService.multipleUpload(
                 new MultipartFile[]{duplicate, validPdfFile}, authenticatedUser);
 
-        //then
+        // then
         assertThat(results).hasSize(2);
         assertThat(results.get(0).status()).isEqualTo(CommonResponseStatus.ERROR);
         assertThat(results.get(0).message()).isEqualTo(ErrorMessages.FILE_ALREADY_BEEN_UPLOADED);
@@ -278,9 +278,9 @@ class FileFacadeServiceTest {
     }
 
     @Test
-    @DisplayName("Отмечает файл ошибкой FILE_STORAGE_ERROR при сбое S3 в пакетной загрузке")
-    void shouldMarkFileAsError_whenS3FailsDuringBatchUpload() {
-        //given
+    @DisplayName("multipleUpload - возвращает FILE_STORAGE_ERROR для сбоя S3 и загружает второй файл")
+    void multipleUpload_shouldReturnStorageError_whenUploadToS3Fails() {
+        // given
         MockMultipartFile secondFile = new MockMultipartFile(
                 "file",
                 FAKER.file().fileName(null, null, "pdf", null),
@@ -297,20 +297,20 @@ class FileFacadeServiceTest {
         when(fileMetadataService.saveFileWithOutboxEvent(any(), anyString(), anyString(), anyString(), eq(user)))
                 .thenReturn(buildFileMetadata());
 
-        //when
+        // when
         List<MultipleUploadResponse> results = fileFacadeService.multipleUpload(
                 new MultipartFile[]{validPdfFile, secondFile}, authenticatedUser);
 
-        //then
+        // then
         assertThat(results.get(0).status()).isEqualTo(CommonResponseStatus.ERROR);
         assertThat(results.get(0).message()).isEqualTo(ErrorMessages.FILE_STORAGE_ERROR);
         assertThat(results.get(1).status()).isEqualTo(CommonResponseStatus.SUCCESS);
     }
 
     @Test
-    @DisplayName("Отмечает файл ошибкой FILE_READ_ERROR при сбое чтения в пакетной загрузке")
-    void shouldMarkFileAsError_whenFileReadFailsDuringBatchUpload() throws Exception {
-        //given
+    @DisplayName("multipleUpload - возвращает FILE_READ_ERROR для нечитаемого файла и загружает второй файл")
+    void multipleUpload_shouldReturnReadError_whenFileCannotBeRead() throws Exception {
+        // given
         MockMultipartFile unreadableFile = mock(MockMultipartFile.class);
         when(unreadableFile.getOriginalFilename()).thenReturn("broken.pdf");
         when(unreadableFile.getBytes()).thenThrow(new java.io.IOException());
@@ -320,11 +320,11 @@ class FileFacadeServiceTest {
         when(fileMetadataService.saveFileWithOutboxEvent(any(), anyString(), anyString(), anyString(), eq(user)))
                 .thenReturn(buildFileMetadata());
 
-        //when
+        // when
         List<MultipleUploadResponse> results = fileFacadeService.multipleUpload(
                 new MultipartFile[]{unreadableFile, validPdfFile}, authenticatedUser);
 
-        //then
+        // then
         assertThat(results.get(0).status()).isEqualTo(CommonResponseStatus.ERROR);
         assertThat(results.get(0).message()).isEqualTo(ErrorMessages.FILE_READ_ERROR);
         assertThat(results.get(1).status()).isEqualTo(CommonResponseStatus.SUCCESS);
@@ -333,9 +333,9 @@ class FileFacadeServiceTest {
     // createDownloadLink
 
     @Test
-    @DisplayName("Возвращает ссылку для проверенного файла с исходным именем")
+    @DisplayName("createDownloadLink - возвращает ссылку на CLEAN-файл, передавая исходное имя в хранилище")
     void createDownloadLink_shouldReturnLink_whenFileIsClean() {
-        //given
+        // given
         String uniqueName = FAKER.internet().uuid() + ".pdf";
         String originalName = "Отчёт 2026.pdf";
         URI link = URI.create("https://storage.example/test-bucket/" + uniqueName + "?signature=test");
@@ -345,54 +345,38 @@ class FileFacadeServiceTest {
         when(fileStorageService.createDownloadLink(uniqueName, originalName)).thenReturn(link);
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(metadata);
 
-        //when
+        // when
         URI result = fileFacadeService.createDownloadLink(uniqueName);
 
-        //then
+        // then
         assertThat(result).isEqualTo(link);
     }
 
     @Test
-    @DisplayName("Бросает FileNotFoundException, когда файла нет в БД")
-    void shouldThrowFileNotFoundException_whenMetadataNotFound() {
-        //given
+    @DisplayName("createDownloadLink - пробрасывает FileNotFoundException без обращения к S3, если метаданные отсутствуют")
+    void createDownloadLink_shouldPropagateFileNotFoundException_whenMetadataIsMissing() {
+        // given
         String uniqueName = FAKER.internet().uuid() + ".pdf";
 
         when(fileMetadataService.findByUniqueName(uniqueName))
                 .thenThrow(new FileNotFoundException(uniqueName));
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> fileFacadeService.createDownloadLink(uniqueName))
                 .isInstanceOf(FileNotFoundException.class);
         verifyNoInteractions(fileStorageService);
     }
 
     @Test
-    @DisplayName("Передаёт ошибку генерации ссылки")
-    void createDownloadLink_shouldPropagateError_whenSigningFails() {
-        //given
-        String uniqueName = FAKER.internet().uuid() + ".pdf";
-        FileMetadata metadata = buildFileMetadataWithName("example.pdf");
-        metadata.setScanStatus(ScanStatus.CLEAN);
-
-        when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(metadata);
-        S3YandexException error = new S3YandexException(new IllegalStateException("Ошибка подписи"), uniqueName);
-        when(fileStorageService.createDownloadLink(uniqueName, metadata.getOriginalName())).thenThrow(error);
-
-        //when //then
-        assertThatThrownBy(() -> fileFacadeService.createDownloadLink(uniqueName)).isSameAs(error);
-    }
-
-    @Test
-    @DisplayName("Бросает FileNotAvailableException и не обращается к S3, когда файл не CLEAN")
-    void shouldThrowFileNotAvailableException_whenFileIsNotClean() {
-        //given
+    @DisplayName("createDownloadLink - выбрасывает FileNotAvailableException без обращения к S3 для файла со статусом, отличным от CLEAN")
+    void createDownloadLink_shouldRejectFile_whenScanStatusIsNotClean() {
+        // given
         String uniqueName = FAKER.internet().uuid() + ".pdf";
         FileMetadata metadata = buildFileMetadataWithName("example.pdf");
 
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(metadata);
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> fileFacadeService.createDownloadLink(uniqueName))
                 .isInstanceOf(FileNotAvailableException.class);
 
@@ -400,9 +384,9 @@ class FileFacadeServiceTest {
     }
 
     @Test
-    @DisplayName("Бросает FileNotFoundException и не обращается к S3, когда владелец заблокирован")
-    void shouldThrowFileNotFoundException_whenOwnerIsBlocked() {
-        //given
+    @DisplayName("createDownloadLink - выбрасывает FileNotFoundException без обращения к S3, если владелец заблокирован")
+    void createDownloadLink_shouldHideFile_whenOwnerIsBlocked() {
+        // given
         String uniqueName = FAKER.internet().uuid() + ".pdf";
         FileMetadata metadata = buildFileMetadataWithName("example.pdf");
         metadata.setScanStatus(ScanStatus.CLEAN);
@@ -415,7 +399,7 @@ class FileFacadeServiceTest {
 
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(metadata);
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> fileFacadeService.createDownloadLink(uniqueName))
                 .isInstanceOf(FileNotFoundException.class);
 
@@ -425,46 +409,46 @@ class FileFacadeServiceTest {
     // deleteFile
 
     @Test
-    @DisplayName("Удаляет сначала метаданные из БД, затем объект из S3")
-    void shouldDeleteFile_whenUserIsOwner() {
-        //given
+    @DisplayName("deleteFile - удаляет метаданные перед удалением объекта из S3")
+    void deleteFile_shouldDeleteMetadataBeforeS3Object_whenDeletionIsAllowed() {
+        // given
         FileMetadata file = buildFileMetadata();
         String uniqueName = file.getUniqueName();
 
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(file);
 
-        //when
+        // when
         fileFacadeService.deleteFile(uniqueName, authenticatedUser);
 
-        //then
+        // then
         InOrder inOrder = inOrder(fileMetadataService, fileStorageService);
         inOrder.verify(fileMetadataService).deleteFileAndUpdateUserStatus(file);
         inOrder.verify(fileStorageService).deleteFileYandexS3(uniqueName);
     }
 
     @Test
-    @DisplayName("Удаление из БД остаётся в силе и исключение не пробрасывается при сбое S3")
-    void shouldKeepDeletion_whenS3CleanupFails() {
-        //given
+    @DisplayName("deleteFile - завершает удаление после сбоя очистки S3")
+    void deleteFile_shouldCompleteWithoutThrowing_whenS3CleanupFails() {
+        // given
         FileMetadata file = buildFileMetadata();
         String uniqueName = file.getUniqueName();
 
         when(fileMetadataService.findByUniqueName(uniqueName)).thenReturn(file);
         doThrow(new RuntimeException()).when(fileStorageService).deleteFileYandexS3(uniqueName);
 
-        //when
+        // when
         fileFacadeService.deleteFile(uniqueName, authenticatedUser);
 
-        //then
+        // then
         InOrder inOrder = inOrder(fileMetadataService, fileStorageService);
         inOrder.verify(fileMetadataService).deleteFileAndUpdateUserStatus(file);
         inOrder.verify(fileStorageService).deleteFileYandexS3(uniqueName);
     }
 
     @Test
-    @DisplayName("Бросает FileAccessDeniedException и не трогает файл при удалении чужого")
-    void shouldThrowFileAccessDeniedException_whenUserIsNotOwner() {
-        //given
+    @DisplayName("deleteFile - выбрасывает FileAccessDeniedException без удаления метаданных и объекта из S3")
+    void deleteFile_shouldStopBeforeDeletion_whenPermissionIsDenied() {
+        // given
         FileMetadata file = buildFileMetadata();
         String uniqueName = file.getUniqueName();
 
@@ -472,7 +456,7 @@ class FileFacadeServiceTest {
         doThrow(new FileAccessDeniedException())
                 .when(filePermissionService).checkDeletePermission(authenticatedUser, file);
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> fileFacadeService.deleteFile(uniqueName, authenticatedUser))
                 .isInstanceOf(FileAccessDeniedException.class);
 

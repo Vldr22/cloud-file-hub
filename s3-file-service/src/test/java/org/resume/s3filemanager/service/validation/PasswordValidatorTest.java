@@ -17,7 +17,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("PasswordValidator - проверяет длину пароля в байтах UTF-8 под ограничение BCrypt")
+@DisplayName("PasswordValidator - проверка длины пароля в байтах UTF-8 для BCrypt")
 class PasswordValidatorTest {
 
     private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
@@ -45,7 +45,7 @@ class PasswordValidatorTest {
     @Test
     @DisplayName("isValid - пропускает ASCII-пароль ровно на 72 байта")
     void isValid_shouldReturnTrue_whenAsciiPasswordAtByteLimit() {
-        // given: 72
+        // given
         String password = "a".repeat(72);
 
         // when
@@ -77,7 +77,7 @@ class PasswordValidatorTest {
     @Test
     @DisplayName("isValid - пропускает кириллический пароль ровно на 72 байта")
     void isValid_shouldReturnTrue_whenCyrillicPasswordAtByteLimit() {
-        // given: 36 кириллических символов = 72 байта UTF-8
+        // given
         String password = "я".repeat(36);
 
         // when
@@ -91,7 +91,7 @@ class PasswordValidatorTest {
     @Test
     @DisplayName("isValid - отклоняет кириллический пароль на 74 байта, хотя символов меньше 50")
     void isValid_shouldReturnFalse_whenCyrillicPasswordExceedsByteLimit() {
-        // given: 37 кириллических символов = 74 байта UTF-8
+        // given
         when(constraintValidatorContext.buildConstraintViolationWithTemplate(any()))
                 .thenReturn(violationBuilder);
         String password = "я".repeat(37);

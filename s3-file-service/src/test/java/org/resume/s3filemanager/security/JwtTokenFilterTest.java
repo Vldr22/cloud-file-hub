@@ -22,7 +22,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("JwtTokenFilter - аутентификация по JWT, отказ решает слой авторизации")
+@DisplayName("JwtTokenFilter - аутентификация по JWT из cookie")
 class JwtTokenFilterTest {
 
     private static final String TOKEN = "test.jwt.token";
@@ -48,8 +48,8 @@ class JwtTokenFilterTest {
     }
 
     @Test
-    @DisplayName("doFilterInternal - без токена запрос идёт дальше по цепочке")
-    void doFilterInternal_shouldContinueChain_whenTokenIsNull() throws Exception {
+    @DisplayName("doFilterInternal - продолжает цепочку фильтров при отсутствии токена")
+    void doFilterInternal_shouldContinueChain_whenTokenIsAbsent() throws Exception {
         // given
         MockHttpServletRequest request = new MockHttpServletRequest("GET", PATH);
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -65,7 +65,7 @@ class JwtTokenFilterTest {
     }
 
     @Test
-    @DisplayName("doFilterInternal - токен не в whitelist: контекст очищен, запрос идёт дальше")
+    @DisplayName("doFilterInternal - продолжает цепочку без аутентификации, если токена нет в списке разрешённых")
     void doFilterInternal_shouldContinueChain_whenTokenNotInWhitelist() throws Exception {
         // given
         MockHttpServletRequest request = new MockHttpServletRequest("GET", PATH);
@@ -84,7 +84,7 @@ class JwtTokenFilterTest {
     }
 
     @Test
-    @DisplayName("doFilterInternal - истёкший токен: контекст очищен, запрос идёт дальше")
+    @DisplayName("doFilterInternal - продолжает цепочку без аутентификации при истечении срока токена")
     void doFilterInternal_shouldContinueChain_whenTokenExpired() throws Exception {
         // given
         MockHttpServletRequest request = new MockHttpServletRequest("GET", PATH);
@@ -102,8 +102,8 @@ class JwtTokenFilterTest {
     }
 
     @Test
-    @DisplayName("doFilterInternal - невалидный токен: контекст очищен, запрос идёт дальше")
-    void doFilterInternal_shouldContinueChain_whenTokenInvalid() throws Exception {
+    @DisplayName("doFilterInternal - продолжает цепочку без аутентификации при ошибке разбора токена")
+    void doFilterInternal_shouldContinueChain_whenTokenParsingFails() throws Exception {
         // given
         MockHttpServletRequest request = new MockHttpServletRequest("GET", PATH);
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -120,7 +120,7 @@ class JwtTokenFilterTest {
     }
 
     @Test
-    @DisplayName("doFilterInternal - валидный токен: аутентификация в контексте, запрос идёт дальше")
+    @DisplayName("doFilterInternal - записывает аутентификацию в контекст и продолжает цепочку при валидном токене")
     void doFilterInternal_shouldSetAuthentication_whenTokenValid() throws Exception {
         // given
         MockHttpServletRequest request = new MockHttpServletRequest("GET", PATH);

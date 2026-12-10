@@ -26,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("FileMetadataService — управление метаданными файлов")
+@DisplayName("FileMetadataService - управление метаданными файлов")
 class FileMetadataServiceTest {
 
     private static final Faker FAKER = new Faker();
@@ -77,11 +77,10 @@ class FileMetadataServiceTest {
                 FAKER.lorem().characters(10).getBytes());
     }
 
-    /**
-     * Сохранение метаданных: тип берётся от Tika, а не из Content-Type клиента.
-     */
     @Test
-    void shouldSaveMetadata_withDetectedContentType() {
+    @DisplayName("saveDatabaseMetadata - сохраняет определённый MIME-тип при отличающемся Content-Type клиента")
+    void saveDatabaseMetadata_shouldUseDetectedContentType_whenClientTypeDiffers() {
+        // given
         MockMultipartFile spoofedFile = new MockMultipartFile(
                 "file",
                 FAKER.file().fileName(null, null, "pdf", null),
@@ -89,75 +88,80 @@ class FileMetadataServiceTest {
                 FAKER.lorem().characters(10).getBytes());
         when(fileMetadataRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
+        // when
         FileMetadata result = fileMetadataService.saveDatabaseMetadata(
                 spoofedFile, uniqueName, fileHash, DETECTED_TYPE, user);
 
+        // then
         assertThat(result.getUniqueName()).isEqualTo(uniqueName);
         assertThat(result.getFileHash()).isEqualTo(fileHash);
         assertThat(result.getType()).isEqualTo(DETECTED_TYPE);
         assertThat(result.getScanStatus()).isEqualTo(ScanStatus.PENDING_SCAN);
     }
 
-    /**
-     * Сохранение с outbox-событием: метаданные, статус загрузки пользователя и событие на проверку.
-     */
     @Test
-    void shouldSaveMarkUploadedAndCreateOutboxEvent_whenSaveFileWithOutboxEvent() {
+    @DisplayName("saveFileWithOutboxEvent - отмечает загрузку и сохраняет метаданные с событием outbox")
+    void saveFileWithOutboxEvent_shouldSaveMetadataAndEvent_whenUploadIsRecorded() {
+        // given
         when(fileMetadataRepository.save(any())).thenReturn(fileMetadata);
 
+        // when
         FileMetadata result = fileMetadataService.saveFileWithOutboxEvent(
                 multipartFile, uniqueName, fileHash, DETECTED_TYPE, user);
 
+        // then
         assertThat(result).isEqualTo(fileMetadata);
         verify(fileMetadataRepository).save(any());
         verify(fileUploadPermissionService).markFileUploaded(user.getId());
         verify(outboxService).saveFileUploadEvent(fileMetadata, user.getId());
     }
 
-    /**
-     * Удаление файла: метаданные удаляются, статус пользователя сбрасывается на NOT_UPLOADED.
-     */
     @Test
-    void shouldDeleteAndResetUserStatus_whenDeletingFile() {
+    @DisplayName("deleteFileAndUpdateUserStatus - удаляет метаданные и сбрасывает статус загрузки владельца")
+    void deleteFileAndUpdateUserStatus_shouldResetUploadStatus_whenFileIsDeleted() {
+        // given
         when(fileMetadataRepository.deleteByUniqueName(uniqueName)).thenReturn(1);
 
+        // when
         fileMetadataService.deleteFileAndUpdateUserStatus(fileMetadata);
 
+        // then
         verify(fileMetadataRepository).deleteByUniqueName(uniqueName);
         verify(userService).updateUploadStatus(user, FileUploadStatus.NOT_UPLOADED);
     }
 
-    /**
-     * Файл не найден при удалении: FileNotFoundException.
-     */
     @Test
-    void shouldThrowFileNotFoundException_whenDeletingNonExistentFile() {
+    @DisplayName("deleteDatabaseMetadata - выбрасывает FileNotFoundException, если запись для удаления отсутствует")
+    void deleteDatabaseMetadata_shouldThrowFileNotFoundException_whenNoMetadataIsDeleted() {
+        // given
         when(fileMetadataRepository.deleteByUniqueName(uniqueName)).thenReturn(0);
 
+        // when / then
         assertThatThrownBy(() -> fileMetadataService.deleteDatabaseMetadata(uniqueName))
                 .isInstanceOf(FileNotFoundException.class);
     }
 
-    /**
-     * Обновление статуса сканирования: файл сохраняется с новым статусом.
-     */
     @Test
-    void shouldUpdateScanStatus_whenFileExists() {
+    @DisplayName("updateScanStatus - сохраняет файл с новым статусом сканирования")
+    void updateScanStatus_shouldSaveNewStatus_whenFileExists() {
+        // given
         when(fileMetadataRepository.findByUniqueName(uniqueName)).thenReturn(Optional.of(fileMetadata));
 
+        // when
         fileMetadataService.updateScanStatus(uniqueName, ScanStatus.CLEAN);
 
+        // then
         assertThat(fileMetadata.getScanStatus()).isEqualTo(ScanStatus.CLEAN);
         verify(fileMetadataRepository).save(fileMetadata);
     }
 
-    /**
-     * Файл не найден: FileNotFoundException.
-     */
     @Test
-    void shouldThrowFileNotFoundException_whenFileNotFound() {
+    @DisplayName("findByUniqueName - выбрасывает FileNotFoundException, если метаданные отсутствуют")
+    void findByUniqueName_shouldThrowFileNotFoundException_whenFileIsMissing() {
+        // given
         when(fileMetadataRepository.findByUniqueName(uniqueName)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> fileMetadataService.findByUniqueName(uniqueName))
                 .isInstanceOf(FileNotFoundException.class);
     }

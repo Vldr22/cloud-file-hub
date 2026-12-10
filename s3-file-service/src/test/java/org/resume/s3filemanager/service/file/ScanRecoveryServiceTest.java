@@ -60,18 +60,18 @@ class ScanRecoveryServiceTest {
     }
 
     @Test
-    @DisplayName("Переотправляет зависший файл на сканирование через outbox и увеличивает счётчик")
-    void shouldRepublishScanEvent_whenRetryLimitNotExceeded() {
-        //given
+    @DisplayName("recoverStuckFiles - увеличивает счётчик и планирует повтор через outbox")
+    void recoverStuckFiles_shouldRepublishEvent_whenRetryLimitIsNotExceeded() {
+        // given
         FileMetadata file = stuckFile(0);
         when(fileMetadataRepository.findByScanStatusAndUploadedAtBefore(
                 eq(ScanStatus.PENDING_SCAN), any(Instant.class), eq(PageRequest.of(0, BATCH_SIZE))))
                 .thenReturn(List.of(file));
 
-        //when
+        // when
         scanRecoveryService.recoverStuckFiles();
 
-        //then
+        // then
         assertThat(file.getRetryCount()).isEqualTo(1);
         assertThat(file.getScanStatus()).isEqualTo(ScanStatus.PENDING_SCAN);
         verify(outboxService).saveFileUploadEvent(file, user.getId());
@@ -79,18 +79,18 @@ class ScanRecoveryServiceTest {
     }
 
     @Test
-    @DisplayName("Переводит файл в ERROR без переотправки, когда лимит попыток исчерпан")
-    void shouldMarkError_whenRetryLimitExceeded() {
-        //given
+    @DisplayName("recoverStuckFiles - переводит файл в ERROR после исчерпания попыток")
+    void recoverStuckFiles_shouldMarkError_whenRetryLimitIsExceeded() {
+        // given
         FileMetadata file = stuckFile(MAX_ATTEMPTS);
         when(fileMetadataRepository.findByScanStatusAndUploadedAtBefore(
                 eq(ScanStatus.PENDING_SCAN), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(file));
 
-        //when
+        // when
         scanRecoveryService.recoverStuckFiles();
 
-        //then
+        // then
         assertThat(file.getScanStatus()).isEqualTo(ScanStatus.ERROR);
         assertThat(file.getRetryCount()).isEqualTo(MAX_ATTEMPTS + 1);
         verifyNoInteractions(outboxService);
@@ -98,35 +98,35 @@ class ScanRecoveryServiceTest {
     }
 
     @Test
-    @DisplayName("Ничего не делает, когда зависших файлов нет")
-    void shouldDoNothing_whenNoStuckFiles() {
-        //given
+    @DisplayName("recoverStuckFiles - пропускает обработку, если зависших файлов нет")
+    void recoverStuckFiles_shouldSkipProcessing_whenNoStuckFilesAreFound() {
+        // given
         when(fileMetadataRepository.findByScanStatusAndUploadedAtBefore(
                 eq(ScanStatus.PENDING_SCAN), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of());
 
-        //when
+        // when
         scanRecoveryService.recoverStuckFiles();
 
-        //then
+        // then
         verifyNoInteractions(outboxService);
         verify(fileMetadataRepository, never()).saveAll(any());
     }
 
     @Test
-    @DisplayName("Обрабатывает смешанную пачку: одни файлы переотправляет, другие переводит в ERROR")
-    void shouldProcessWholeBatch_whenFilesInMixedState() {
-        //given
+    @DisplayName("recoverStuckFiles - планирует повтор для одного файла и переводит другой в ERROR")
+    void recoverStuckFiles_shouldProcessWholeBatch_whenRetryCountsDiffer() {
+        // given
         FileMetadata recoverable = stuckFile(1);
         FileMetadata hopeless = stuckFile(MAX_ATTEMPTS);
         when(fileMetadataRepository.findByScanStatusAndUploadedAtBefore(
                 eq(ScanStatus.PENDING_SCAN), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(recoverable, hopeless));
 
-        //when
+        // when
         scanRecoveryService.recoverStuckFiles();
 
-        //then
+        // then
         assertThat(recoverable.getScanStatus()).isEqualTo(ScanStatus.PENDING_SCAN);
         assertThat(recoverable.getRetryCount()).isEqualTo(2);
         assertThat(hopeless.getScanStatus()).isEqualTo(ScanStatus.ERROR);

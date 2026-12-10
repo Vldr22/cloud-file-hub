@@ -64,16 +64,16 @@ class AdminUserServiceTest {
     }
 
     @Test
-    @DisplayName("Возвращает страницу пользователей с DTO")
-    void shouldReturnUserPage_whenGetUsers() {
-        //given
+    @DisplayName("getUsers - возвращает страницу с данными пользователей")
+    void getUsers_shouldReturnUserDetailsPage_whenUsersAreFound() {
+        // given
         Pageable pageable = PageRequest.of(0, 10);
         when(userService.findAll(pageable)).thenReturn(new PageImpl<>(List.of(user)));
 
-        //when
+        // when
         Page<UserDetailsResponse> result = adminUserService.getUsers(pageable);
 
-        //then
+        // then
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().getFirst().username()).isEqualTo(user.getUsername());
         assertThat(result.getContent().getFirst().role()).isEqualTo(UserRole.USER);
@@ -81,60 +81,60 @@ class AdminUserServiceTest {
     }
 
     @Test
-    @DisplayName("Меняет статус на BLOCKED и инвалидирует JWT токен")
-    void shouldBlockUserAndInvalidateToken_whenStatusIsBlocked() {
-        //given
+    @DisplayName("changeStatus - переводит пользователя в BLOCKED и отзывает токен")
+    void changeStatus_shouldUpdateStatusAndRevokeToken_whenNewStatusIsBlocked() {
+        // given
         when(userService.findById(user.getId())).thenReturn(user);
 
-        //when
+        // when
         adminUserService.changeStatus(user.getId(), UserStatus.BLOCKED);
 
-        //then
+        // then
         verify(userService).updateStatus(user, UserStatus.BLOCKED);
         verify(jwtWhitelistService).deleteToken(user.getUsername());
     }
 
     @Test
-    @DisplayName("Меняет статус на ACTIVE и не трогает JWT токен")
-    void shouldActivateUser_whenStatusIsActive() {
-        //given
+    @DisplayName("changeStatus - переводит пользователя в ACTIVE и сохраняет токен")
+    void changeStatus_shouldUpdateStatusAndPreserveToken_whenNewStatusIsActive() {
+        // given
         when(userService.findById(user.getId())).thenReturn(user);
 
-        //when
+        // when
         adminUserService.changeStatus(user.getId(), UserStatus.ACTIVE);
 
-        //then
+        // then
         verify(userService).updateStatus(user, UserStatus.ACTIVE);
         verify(jwtWhitelistService, never()).deleteToken(anyString());
     }
 
     @Test
-    @DisplayName("Меняет статус загрузки файлов пользователя")
-    void shouldChangeFileUploadStatus_whenCalled() {
-        //given
+    @DisplayName("changeFileUploadStatus - меняет статус загрузки файлов на UNLIMITED")
+    void changeFileUploadStatus_shouldOverrideUploadStatus_whenUnlimitedIsRequested() {
+        // given
         when(userService.findById(user.getId())).thenReturn(user);
 
-        //when
+        // when
         adminUserService.changeFileUploadStatus(user.getId(), FileUploadStatus.UNLIMITED);
 
-        //then
+        // then
         verify(userService).overrideUploadStatus(user, FileUploadStatus.UNLIMITED);
     }
 
     @Test
-    @DisplayName("Инвалидирует токен, удаляет пользователя с файлами из БД, затем объекты из S3")
-    void shouldDeleteUserWithFiles_thenCleanupS3() {
-        //given
+    @DisplayName("deleteUser - отзывает токен, удаляет пользователя с метаданными и затем очищает S3")
+    void deleteUser_shouldRevokeTokenAndCleanupS3_whenUserHasFiles() {
+        // given
         String firstKey = FAKER.internet().uuid() + ".pdf";
         String secondKey = FAKER.internet().uuid() + ".pdf";
 
         when(userService.findById(user.getId())).thenReturn(user);
         when(userService.deleteWithFiles(user)).thenReturn(List.of(firstKey, secondKey));
 
-        //when
+        // when
         adminUserService.deleteUser(user.getId());
 
-        //then
+        // then
         InOrder inOrder = inOrder(jwtWhitelistService, userService, yandexStorageService);
         inOrder.verify(jwtWhitelistService).deleteToken(user.getUsername());
         inOrder.verify(userService).deleteWithFiles(user);
@@ -143,9 +143,9 @@ class AdminUserServiceTest {
     }
 
     @Test
-    @DisplayName("Удаление пользователя остаётся в силе при сбое S3 на одном из файлов")
-    void shouldKeepUserDeletion_whenS3CleanupFails() {
-        //given
+    @DisplayName("deleteUser - продолжает очистку S3 после сбоя удаления одного объекта")
+    void deleteUser_shouldContinueStorageCleanup_whenS3DeletionFailsForOneFile() {
+        // given
         String firstKey = FAKER.internet().uuid() + ".pdf";
         String secondKey = FAKER.internet().uuid() + ".pdf";
 
@@ -153,24 +153,24 @@ class AdminUserServiceTest {
         when(userService.deleteWithFiles(user)).thenReturn(List.of(firstKey, secondKey));
         doThrow(new RuntimeException()).when(yandexStorageService).deleteFileYandexS3(firstKey);
 
-        //when
+        // when
         adminUserService.deleteUser(user.getId());
 
-        //then
+        // then
         verify(yandexStorageService).deleteFileYandexS3(secondKey);
     }
 
     @Test
-    @DisplayName("Удаляет пользователя без файлов, S3 не вызывает")
-    void shouldDeleteUserWithoutFiles_whenUserHasNoFiles() {
-        //given
+    @DisplayName("deleteUser - удаляет пользователя без файлов и пропускает очистку S3")
+    void deleteUser_shouldSkipStorageCleanup_whenUserHasNoFiles() {
+        // given
         when(userService.findById(user.getId())).thenReturn(user);
         when(userService.deleteWithFiles(user)).thenReturn(List.of());
 
-        //when
+        // when
         adminUserService.deleteUser(user.getId());
 
-        //then
+        // then
         verify(jwtWhitelistService).deleteToken(user.getUsername());
         verifyNoInteractions(yandexStorageService);
     }

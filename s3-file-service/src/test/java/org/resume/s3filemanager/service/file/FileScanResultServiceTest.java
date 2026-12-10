@@ -15,7 +15,7 @@ import org.resume.common.model.ScanStatus;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("FileScanResultService — обработка результатов антивирусного сканирования")
+@DisplayName("FileScanResultService - обработка результатов антивирусного сканирования")
 class FileScanResultServiceTest {
 
     private static final Faker FAKER = new Faker();
@@ -40,61 +40,61 @@ class FileScanResultServiceTest {
     }
 
     @Test
-    @DisplayName("Обновляет статус чистого файла, S3 не трогает")
-    void shouldUpdateStatus_whenFileIsClean() {
-        //given
+    @DisplayName("processScanResult - обновляет статус на CLEAN без обращения к S3")
+    void processScanResult_shouldUpdateStatusWithoutS3Cleanup_whenFileIsClean() {
+        // given
         scanResult.setStatus(ScanStatus.CLEAN);
 
-        //when
+        // when
         fileScanResultService.processScanResult(scanResult);
 
-        //then
+        // then
         verify(fileMetadataService).updateScanStatus(s3Key, ScanStatus.CLEAN);
         verifyNoInteractions(yandexStorageService);
     }
 
     @Test
-    @DisplayName("Обновляет статус при ошибке сканирования, S3 не трогает")
-    void shouldUpdateStatus_whenScanResultIsError() {
-        //given
+    @DisplayName("processScanResult - обновляет статус на ERROR без обращения к S3")
+    void processScanResult_shouldUpdateStatusWithoutS3Cleanup_whenScanFails() {
+        // given
         scanResult.setStatus(ScanStatus.ERROR);
 
-        //when
+        // when
         fileScanResultService.processScanResult(scanResult);
 
-        //then
+        // then
         verify(fileMetadataService).updateScanStatus(s3Key, ScanStatus.ERROR);
         verifyNoInteractions(yandexStorageService);
     }
 
     @Test
-    @DisplayName("Блокирует заражённый файл статусом INFECTED до удаления из S3")
-    void shouldBlockThenDeleteFromS3_whenFileIsInfected() {
-        //given
+    @DisplayName("processScanResult - обновляет статус на INFECTED перед удалением объекта из S3")
+    void processScanResult_shouldUpdateStatusBeforeDeletion_whenFileIsInfected() {
+        // given
         scanResult.setStatus(ScanStatus.INFECTED);
         scanResult.setVirusName(FAKER.lorem().word());
 
-        //when
+        // when
         fileScanResultService.processScanResult(scanResult);
 
-        //then
+        // then
         InOrder inOrder = inOrder(fileMetadataService, yandexStorageService);
         inOrder.verify(fileMetadataService).updateScanStatus(s3Key, ScanStatus.INFECTED);
         inOrder.verify(yandexStorageService).deleteFileYandexS3(s3Key);
     }
 
     @Test
-    @DisplayName("Сохраняет статус INFECTED и не пробрасывает исключение при сбое удаления из S3")
-    void shouldKeepInfectedStatus_whenS3DeletionFails() {
-        //given
+    @DisplayName("processScanResult - завершает обработку при сбое удаления из S3 после установки INFECTED")
+    void processScanResult_shouldCompleteWithoutThrowing_whenS3DeletionFails() {
+        // given
         scanResult.setStatus(ScanStatus.INFECTED);
         scanResult.setVirusName(FAKER.lorem().word());
         doThrow(new RuntimeException()).when(yandexStorageService).deleteFileYandexS3(s3Key);
 
-        //when
+        // when
         fileScanResultService.processScanResult(scanResult);
 
-        //then
+        // then
         InOrder inOrder = inOrder(fileMetadataService, yandexStorageService);
         inOrder.verify(fileMetadataService).updateScanStatus(s3Key, ScanStatus.INFECTED);
         inOrder.verify(yandexStorageService).deleteFileYandexS3(s3Key);
