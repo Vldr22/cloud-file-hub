@@ -71,26 +71,26 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("Сохраняет нового пользователя, когда имя уникально")
-    void shouldCreateUser_whenUsernameIsUnique() {
-        //given
+    @DisplayName("createUser - сохраняет нового пользователя, если имя свободно")
+    void createUser_shouldCreateUser_whenUsernameIsUnique() {
+        // given
         when(userRepository.existsByUsername(username)).thenReturn(false);
         when(passwordEncoder.encode(password)).thenReturn(FAKER.internet().password());
 
-        //when
+        // when
         userService.createUser(username, password);
 
-        //then
+        // then
         verify(userRepository).save(any(User.class));
     }
 
     @Test
-    @DisplayName("Бросает UserAlreadyExistsException, когда имя уже занято")
-    void shouldThrowUserAlreadyExistsException_whenUsernameIsTaken() {
-        //given
+    @DisplayName("createUser - выбрасывает UserAlreadyExistsException, если имя занято")
+    void createUser_shouldThrowUserAlreadyExistsException_whenUsernameIsTaken() {
+        // given
         when(userRepository.existsByUsername(username)).thenReturn(true);
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> userService.createUser(username, password))
                 .isInstanceOf(UserAlreadyExistsException.class);
 
@@ -98,178 +98,178 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("Бросает UserAlreadyExistsException при гонке параллельных регистраций")
-    void shouldThrowUserAlreadyExistsException_whenConcurrentRegistrationWinsRace() {
-        //given
+    @DisplayName("createUser - преобразует конфликт при сохранении в UserAlreadyExistsException")
+    void createUser_shouldThrowUserAlreadyExistsException_whenConcurrentRegistrationWinsRace() {
+        // given
         when(userRepository.existsByUsername(username)).thenReturn(false);
         when(passwordEncoder.encode(password)).thenReturn(FAKER.internet().password());
         when(userRepository.save(any(User.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint"));
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> userService.createUser(username, password))
                 .isInstanceOf(UserAlreadyExistsException.class);
     }
 
     @Test
-    @DisplayName("Возвращает пользователя при поиске по существующему имени")
-    void shouldReturnUser_whenUsernameExists() {
-        //given
+    @DisplayName("findByUsername - возвращает пользователя по существующему имени")
+    void findByUsername_shouldReturnUser_whenUsernameExists() {
+        // given
         when(userRepository.findByUsername(username)).thenReturn(Optional.of(user));
 
-        //when
+        // when
         User result = userService.findByUsername(username);
 
-        //then
+        // then
         assertThat(result.getUsername()).isEqualTo(username);
     }
 
     @Test
-    @DisplayName("Бросает UserNotFoundException при поиске по несуществующему имени")
-    void shouldThrowUserNotFoundException_whenUsernameNotFound() {
-        //given
+    @DisplayName("findByUsername - выбрасывает UserNotFoundException, если имя не найдено")
+    void findByUsername_shouldThrowUserNotFoundException_whenUsernameNotFound() {
+        // given
         when(userRepository.findByUsername(username)).thenReturn(Optional.empty());
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> userService.findByUsername(username))
                 .isInstanceOf(UserNotFoundException.class);
     }
 
     @Test
-    @DisplayName("Возвращает пользователя при поиске для аутентификации")
-    void shouldReturnUser_whenUsernameExistsForAuth() {
-        //given
+    @DisplayName("findByUsernameForAuth - возвращает пользователя по имени для входа")
+    void findByUsernameForAuth_shouldReturnUser_whenUsernameExistsForAuth() {
+        // given
         when(userRepository.findByUsername(username)).thenReturn(Optional.of(user));
 
-        //when
+        // when
         User result = userService.findByUsernameForAuth(username);
 
-        //then
+        // then
         assertThat(result.getUsername()).isEqualTo(username);
     }
 
     @Test
-    @DisplayName("Бросает BadCredentialsException при аутентификации ненайденного пользователя")
-    void shouldThrowBadCredentialsException_whenUserNotFoundForAuth() {
-        //given
+    @DisplayName("findByUsernameForAuth - выбрасывает BadCredentialsException, если имя не найдено")
+    void findByUsernameForAuth_shouldThrowBadCredentialsException_whenUserNotFoundForAuth() {
+        // given
         when(userRepository.findByUsername(username)).thenReturn(Optional.empty());
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> userService.findByUsernameForAuth(username))
                 .isInstanceOf(BadCredentialsException.class);
     }
 
     @Test
-    @DisplayName("Обновляет статус загрузки и сохраняет пользователя без UNLIMITED")
-    void shouldUpdateUploadStatus_whenUserIsNotUnlimited() {
-        //given
+    @DisplayName("updateUploadStatus - сохраняет новый статус загрузки у пользователя без режима UNLIMITED")
+    void updateUploadStatus_shouldUpdateUploadStatus_whenUserIsNotUnlimited() {
+        // given
         user.setUploadStatus(FileUploadStatus.NOT_UPLOADED);
 
-        //when
+        // when
         userService.updateUploadStatus(user, FileUploadStatus.FILE_UPLOADED);
 
-        //then
+        // then
         assertThat(user.getUploadStatus()).isEqualTo(FileUploadStatus.FILE_UPLOADED);
         verify(userRepository).save(user);
     }
 
     @Test
-    @DisplayName("Не меняет статус загрузки у пользователя с UNLIMITED")
-    void shouldSkipStatusUpdate_whenUserIsUnlimited() {
-        //given
+    @DisplayName("updateUploadStatus - сохраняет режим UNLIMITED при попытке изменить статус загрузки")
+    void updateUploadStatus_shouldSkipStatusUpdate_whenUserIsUnlimited() {
+        // given
         user.setUploadStatus(FileUploadStatus.UNLIMITED);
 
-        //when
+        // when
         userService.updateUploadStatus(user, FileUploadStatus.NOT_UPLOADED);
 
-        //then
+        // then
         assertThat(user.getUploadStatus()).isEqualTo(FileUploadStatus.UNLIMITED);
         verify(userRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Возвращает страницу пользователей из репозитория")
-    void shouldReturnPage_whenFindAll() {
-        //given
+    @DisplayName("findAll - возвращает страницу пользователей из репозитория")
+    void findAll_shouldReturnUserPage_whenRequested() {
+        // given
         Pageable pageable = PageRequest.of(0, 10);
         Page<User> page = new PageImpl<>(List.of(user));
         when(userRepository.findAllByOrderByIdAsc(pageable)).thenReturn(page);
 
-        //when
+        // when
         Page<User> result = userService.findAll(pageable);
 
-        //then
+        // then
         assertThat(result.getContent()).hasSize(1);
         verify(userRepository).findAllByOrderByIdAsc(pageable);
     }
 
     @Test
-    @DisplayName("Возвращает пользователя при поиске по существующему id")
-    void shouldReturnUser_whenIdExists() {
-        //given
+    @DisplayName("findById - возвращает пользователя по существующему ID")
+    void findById_shouldReturnUser_whenIdExists() {
+        // given
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 
-        //when
+        // when
         User result = userService.findById(user.getId());
 
-        //then
+        // then
         assertThat(result).isEqualTo(user);
     }
 
     @Test
-    @DisplayName("Бросает UserNotFoundException при поиске по несуществующему id")
-    void shouldThrowUserNotFoundException_whenIdNotFound() {
-        //given
+    @DisplayName("findById - выбрасывает UserNotFoundException, если ID не найден")
+    void findById_shouldThrowUserNotFoundException_whenIdNotFound() {
+        // given
         when(userRepository.findById(user.getId())).thenReturn(Optional.empty());
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> userService.findById(user.getId()))
                 .isInstanceOf(UserNotFoundException.class);
     }
 
     @Test
-    @DisplayName("Меняет UserStatus и сохраняет пользователя")
-    void shouldUpdateUserStatus_whenCalled() {
-        //when
+    @DisplayName("updateStatus - переводит пользователя в BLOCKED и сохраняет его")
+    void updateStatus_shouldSaveBlockedStatus_whenBlockingUser() {
+        // given / when
         userService.updateStatus(user, UserStatus.BLOCKED);
 
-        //then
+        // then
         assertThat(user.getStatus()).isEqualTo(UserStatus.BLOCKED);
         verify(userRepository).save(user);
     }
 
     @Test
-    @DisplayName("Перезаписывает FileUploadStatus и сохраняет пользователя")
-    void shouldOverrideUploadStatus_whenCalled() {
-        //given
+    @DisplayName("overrideUploadStatus - устанавливает и сохраняет статус загрузки UNLIMITED")
+    void overrideUploadStatus_shouldSaveUnlimitedStatus_whenUnlimitedIsRequested() {
+        // given
         user.setUploadStatus(FileUploadStatus.NOT_UPLOADED);
 
-        //when
+        // when
         userService.overrideUploadStatus(user, FileUploadStatus.UNLIMITED);
 
-        //then
+        // then
         assertThat(user.getUploadStatus()).isEqualTo(FileUploadStatus.UNLIMITED);
         verify(userRepository).save(user);
     }
 
     @Test
-    @DisplayName("Перезаписывает статус даже у пользователя с UNLIMITED, в отличие от updateUploadStatus")
-    void shouldOverrideUnlimitedStatus_whenAdminRemovesUnlimited() {
-        //given
+    @DisplayName("overrideUploadStatus - переводит пользователя из UNLIMITED в NOT_UPLOADED")
+    void overrideUploadStatus_shouldOverrideUnlimitedStatus_whenAdminRemovesUnlimited() {
+        // given
         user.setUploadStatus(FileUploadStatus.UNLIMITED);
 
-        //when
+        // when
         userService.overrideUploadStatus(user, FileUploadStatus.NOT_UPLOADED);
 
-        //then
+        // then
         assertThat(user.getUploadStatus()).isEqualTo(FileUploadStatus.NOT_UPLOADED);
         verify(userRepository).save(user);
     }
 
     @Test
-    @DisplayName("Удаляет файлы и пользователя и возвращает S3-ключи файлов")
-    void shouldDeleteFilesAndUser_whenDeleteWithFiles() {
-        //given
+    @DisplayName("deleteWithFiles - удаляет пользователя и метаданные файлов и возвращает ключи S3")
+    void deleteWithFiles_shouldDeleteUserAndReturnS3Keys_whenUserHasFiles() {
+        // given
         FileMetadata first = new FileMetadata();
         first.setUniqueName(FAKER.internet().uuid() + ".pdf");
         FileMetadata second = new FileMetadata();
@@ -277,10 +277,10 @@ class UserServiceTest {
 
         when(fileMetadataRepository.findAllByUserId(user.getId())).thenReturn(List.of(first, second));
 
-        //when
+        // when
         List<String> s3Keys = userService.deleteWithFiles(user);
 
-        //then
+        // then
         assertThat(s3Keys).containsExactly(first.getUniqueName(), second.getUniqueName());
         InOrder inOrder = inOrder(fileMetadataRepository, userRepository);
         inOrder.verify(fileMetadataRepository).deleteAll(List.of(first, second));
@@ -288,15 +288,15 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("Возвращает пустой список S3-ключей при удалении пользователя без файлов")
-    void shouldReturnEmptyKeys_whenUserHasNoFiles() {
-        //given
+    @DisplayName("deleteWithFiles - возвращает пустой список ключей S3 при удалении пользователя без файлов")
+    void deleteWithFiles_shouldReturnEmptyKeys_whenUserHasNoFiles() {
+        // given
         when(fileMetadataRepository.findAllByUserId(user.getId())).thenReturn(List.of());
 
-        //when
+        // when
         List<String> s3Keys = userService.deleteWithFiles(user);
 
-        //then
+        // then
         assertThat(s3Keys).isEmpty();
         verify(userRepository).delete(user);
     }

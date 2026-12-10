@@ -34,7 +34,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("AuthService — аутентификация и регистрация пользователей")
+@DisplayName("AuthService - аутентификация и регистрация пользователей")
 class AuthServiceTest {
 
     private static final Faker FAKER = new Faker();
@@ -86,18 +86,19 @@ class AuthServiceTest {
         registerRequest = new RegisterRequest(username, password);
     }
 
-    /**
-     * Успешный вход: токен в whitelist и cookie, в ответе данные пользователя.
-     */
     @Test
-    void shouldLogin_whenCredentialsAreValid() {
+    @DisplayName("login - сохраняет JWT в списке разрешённых, устанавливает cookie и возвращает профиль")
+    void login_shouldIssueTokenAndReturnUser_whenCredentialsAreValid() {
+        // given
         when(userService.findByUsernameForAuth(loginRequest.username())).thenReturn(user);
         when(passwordEncoder.matches(loginRequest.password(), user.getPassword())).thenReturn(true);
         when(jwtTokenService.generateToken(user.getUsername(), user.getRole())).thenReturn(token);
         when(jwtTokenService.getExpirationSeconds()).thenReturn(3600L);
 
+        // when
         UserDetailsResponse response = authService.login(loginRequest, httpServletResponse);
 
+        // then
         assertThat(response.username()).isEqualTo(user.getUsername());
         assertThat(response.role()).isEqualTo(UserRole.USER);
 
@@ -105,65 +106,66 @@ class AuthServiceTest {
         verify(jwtCookieService).setAuthCookie(eq(httpServletResponse), eq(token));
     }
 
-    /**
-     * Текущий пользователь находится по имени и возвращается как DTO.
-     */
     @Test
-    void shouldReturnCurrentUser_whenUserExists() {
+    @DisplayName("getCurrentUser - возвращает профиль пользователя по имени")
+    void getCurrentUser_shouldReturnUserDetails_whenUserExists() {
+        // given
         when(userService.findByUsername(user.getUsername())).thenReturn(user);
 
+        // when
         UserDetailsResponse response = authService.getCurrentUser(user.getUsername());
 
+        // then
         assertThat(response.username()).isEqualTo(user.getUsername());
         assertThat(response.uploadStatus()).isEqualTo(FileUploadStatus.NOT_UPLOADED);
     }
 
-    /**
-     * Пользователь заблокирован: UserBlockedException после проверки пароля.
-     */
     @Test
-    void shouldThrowUserBlockedException_whenUserIsBlocked() {
+    @DisplayName("login - отклоняет вход заблокированного пользователя с верным паролем")
+    void login_shouldThrowUserBlockedException_whenUserIsBlocked() {
+        // given
         user.setStatus(UserStatus.BLOCKED);
         when(userService.findByUsernameForAuth(loginRequest.username())).thenReturn(user);
         when(passwordEncoder.matches(loginRequest.password(), user.getPassword())).thenReturn(true);
 
+        // when / then
         assertThatThrownBy(() -> authService.login(loginRequest, httpServletResponse))
                 .isInstanceOf(UserBlockedException.class);
 
         verifyNoInteractions(jwtTokenService, jwtWhitelistService, jwtCookieService);
     }
 
-    /**
-     * Неверный пароль: BadCredentialsException.
-     */
     @Test
-    void shouldThrowBadCredentialsException_whenPasswordIsWrong() {
+    @DisplayName("login - выбрасывает BadCredentialsException при неверном пароле")
+    void login_shouldThrowBadCredentialsException_whenPasswordIsWrong() {
+        // given
         when(userService.findByUsernameForAuth(loginRequest.username())).thenReturn(user);
         when(passwordEncoder.matches(loginRequest.password(), user.getPassword())).thenReturn(false);
 
+        // when / then
         assertThatThrownBy(() -> authService.login(loginRequest, httpServletResponse))
                 .isInstanceOf(BadCredentialsException.class);
 
         verifyNoInteractions(jwtTokenService, jwtWhitelistService, jwtCookieService);
     }
 
-    /**
-     * Успешная регистрация делегирует создание пользователя в UserService.
-     */
     @Test
-    void shouldRegister_whenUsernameIsUnique() {
+    @DisplayName("register - передаёт имя и пароль в сервис пользователей")
+    void register_shouldDelegateUserCreation_whenRegistrationIsRequested() {
+        // given / when
         authService.register(registerRequest);
 
+        // then
         verify(userService).createUser(registerRequest.username(), registerRequest.password());
     }
 
-    /**
-     * Регистрация с занятым именем: UserAlreadyExistsException.
-     */
     @Test
-    void shouldThrowUserAlreadyExistsException_whenUsernameIsTaken() {
+    @DisplayName("register - пробрасывает UserAlreadyExistsException, если имя занято")
+    void register_shouldPropagateUserAlreadyExistsException_whenUsernameIsTaken() {
+        // given
         doThrow(new UserAlreadyExistsException()).when(userService).createUser(anyString(), anyString());
 
+        // when / then
         assertThatThrownBy(() -> authService.register(registerRequest))
                 .isInstanceOf(UserAlreadyExistsException.class);
     }

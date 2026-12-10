@@ -1,0 +1,1 @@
+Ordinary text file for an integration test.

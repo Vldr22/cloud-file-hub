@@ -2,6 +2,7 @@ package org.resume.s3filemanager.service.file;
 
 import com.github.javafaker.Faker;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.resume.s3filemanager.BaseIntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,7 @@ import java.util.Objects;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@DisplayName("YandexStorageService - загрузка и удаление объектов через S3Mock")
 class YandexStorageServiceIT extends BaseIntegrationTest {
 
     private static final Faker FAKER = new Faker();
@@ -46,45 +48,43 @@ class YandexStorageServiceIT extends BaseIntegrationTest {
         }
     }
 
-    /**
-     * Проверяет загрузку реального файла в хранилище и его последующее скачивание.
-     * <p>
-     * Ожидается что бинарное содержимое скачанного файла совпадает с оригиналом.
-     */
     @Test
-    void shouldUploadAndDownloadRealFile() throws IOException {
+    @DisplayName("uploadFileYandexS3 - сохраняет исходные байты PNG")
+    void uploadFileYandexS3_shouldPreserveBytes_whenUploadingPng() throws IOException {
+        // given
         byte[] imageBytes = Objects.requireNonNull(
                 getClass().getResourceAsStream("/fixtures/java_black.png")).readAllBytes();
 
+        // when
         storageService.uploadFileYandexS3(fileName, imageBytes, "image/png");
 
+        // then
         byte[] downloaded = readStoredFile();
         assertThat(downloaded).isEqualTo(imageBytes);
     }
 
-    /**
-     * Проверяет загрузку файла в хранилище и его последующее скачивание.
-     * <p>
-     * Ожидается что содержимое скачанного файла совпадает с загруженным.
-     */
     @Test
-    void shouldUploadAndDownloadFile() {
+    @DisplayName("uploadFileYandexS3 - сохраняет исходные байты текстового файла")
+    void uploadFileYandexS3_shouldPreserveBytes_whenUploadingText() {
+        // given / when
         storageService.uploadFileYandexS3(fileName, content, contentType);
 
+        // then
         byte[] downloaded = readStoredFile();
 
         assertThat(downloaded).isEqualTo(content);
     }
 
-    /**
-     * Проверяет удаление файла из хранилища.
-     * После удаления попытка прочитать объект через S3 завершается ошибкой.
-     */
     @Test
-    void shouldDeleteFile() {
+    @DisplayName("deleteFileYandexS3 - удаляет ранее загруженный объект")
+    void deleteFileYandexS3_shouldRemoveObject_whenObjectExists() {
+        // given
         storageService.uploadFileYandexS3(fileName, content, contentType);
+
+        // when
         storageService.deleteFileYandexS3(fileName);
 
+        // then
         assertThatThrownBy(this::readStoredFile).isInstanceOf(NoSuchKeyException.class);
     }
 

@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("AdminFileService — административные операции с файлами")
+@DisplayName("AdminFileService - административные операции с файлами")
 class AdminFileServiceTest {
 
     private static final Faker FAKER = new Faker();
@@ -77,17 +77,17 @@ class AdminFileServiceTest {
     }
 
     @Test
-    @DisplayName("Возвращает страницу файлов с DTO при поиске по статусу")
-    void shouldReturnFilePage_whenFindAllByScanStatus() {
-        //given
+    @DisplayName("findAllByScanStatus - возвращает страницу файлов с указанным статусом сканирования")
+    void findAllByScanStatus_shouldReturnFilePage_whenFilesMatchScanStatus() {
+        // given
         Pageable pageable = PageRequest.of(0, 10);
         when(fileMetadataRepository.findByScanStatusWithUser(ScanStatus.CLEAN, pageable))
                 .thenReturn(new PageImpl<>(List.of(fileMetadata)));
 
-        //when
+        // when
         Page<AdminFileResponse> result = adminFileService.findAllByScanStatus(ScanStatus.CLEAN, pageable);
 
-        //then
+        // then
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().getFirst().uniqueName()).isEqualTo(fileMetadata.getUniqueName());
         assertThat(result.getContent().getFirst().scanStatus()).isEqualTo(ScanStatus.CLEAN);
@@ -96,18 +96,18 @@ class AdminFileServiceTest {
     }
 
     @Test
-    @DisplayName("Меняет статус на PENDING_SCAN, сбрасывает счётчик попыток и сохраняет outbox-событие при повторном сканировании")
-    void shouldRetryScan_whenFileStatusIsError() {
-        //given
+    @DisplayName("retryScan - переводит файл из ERROR в PENDING_SCAN, сбрасывает счётчик и сохраняет outbox-событие")
+    void retryScan_shouldScheduleNewScan_whenFileStatusIsError() {
+        // given
         fileMetadata.setScanStatus(ScanStatus.ERROR);
         fileMetadata.setRetryCount(4);
         when(fileMetadataRepository.findById(fileMetadata.getId()))
                 .thenReturn(Optional.of(fileMetadata));
 
-        //when
+        // when
         AdminFileResponse result = adminFileService.retryScan(fileMetadata.getId());
 
-        //then
+        // then
         assertThat(result.scanStatus()).isEqualTo(ScanStatus.PENDING_SCAN);
         assertThat(fileMetadata.getRetryCount()).isZero();
         verify(fileMetadataRepository).save(fileMetadata);
@@ -115,26 +115,26 @@ class AdminFileServiceTest {
     }
 
     @Test
-    @DisplayName("Бросает FileNotFoundException при повторном сканировании несуществующего файла")
-    void shouldThrowFileNotFoundException_whenFileNotFound() {
-        //given
+    @DisplayName("retryScan - выбрасывает FileNotFoundException, если файл отсутствует")
+    void retryScan_shouldThrowFileNotFoundException_whenFileIsMissing() {
+        // given
         when(fileMetadataRepository.findById(fileMetadata.getId()))
                 .thenReturn(Optional.empty());
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> adminFileService.retryScan(fileMetadata.getId()))
                 .isInstanceOf(FileNotFoundException.class);
     }
 
     @Test
-    @DisplayName("Бросает InvalidScanStatusException и не сохраняет событие, если статус файла не ERROR")
-    void shouldThrowInvalidScanStatusException_whenFileStatusIsNotError() {
-        //given
+    @DisplayName("retryScan - выбрасывает InvalidScanStatusException и пропускает запись события для статуса, отличного от ERROR")
+    void retryScan_shouldThrowInvalidScanStatusException_whenFileStatusIsNotError() {
+        // given
         fileMetadata.setScanStatus(ScanStatus.CLEAN);
         when(fileMetadataRepository.findById(fileMetadata.getId()))
                 .thenReturn(Optional.of(fileMetadata));
 
-        //when //then
+        // when / then
         assertThatThrownBy(() -> adminFileService.retryScan(fileMetadata.getId()))
                 .isInstanceOf(InvalidScanStatusException.class);
 
@@ -143,19 +143,19 @@ class AdminFileServiceTest {
     }
 
     @Test
-    @DisplayName("Возвращает статистику файлов по каждому статусу сканирования")
-    void shouldReturnFileStats_whenGetFileStats() {
-        //given
+    @DisplayName("getFileStats - возвращает количество файлов по статусам сканирования и общий итог")
+    void getFileStats_shouldReturnCountsByScanStatus_whenRequested() {
+        // given
         when(fileMetadataRepository.countByScanStatus(ScanStatus.PENDING_SCAN)).thenReturn(3L);
         when(fileMetadataRepository.countByScanStatus(ScanStatus.CLEAN)).thenReturn(10L);
         when(fileMetadataRepository.countByScanStatus(ScanStatus.INFECTED)).thenReturn(1L);
         when(fileMetadataRepository.countByScanStatus(ScanStatus.ERROR)).thenReturn(2L);
         when(fileMetadataRepository.count()).thenReturn(16L);
 
-        //when
+        // when
         FileStatsResponse result = adminFileService.getFileStats();
 
-        //then
+        // then
         assertThat(result.pending()).isEqualTo(3L);
         assertThat(result.clean()).isEqualTo(10L);
         assertThat(result.infected()).isEqualTo(1L);
@@ -164,9 +164,9 @@ class AdminFileServiceTest {
     }
 
     @Test
-    @DisplayName("Удаляет сначала метаданные из БД, затем объекты из S3")
-    void shouldDeleteMetadataThenS3_whenDeleteAllByScanStatus() {
-        //given
+    @DisplayName("deleteAllByScanStatus - удаляет метаданные перед удалением объектов из S3")
+    void deleteAllByScanStatus_shouldDeleteMetadataBeforeS3Objects_whenFilesMatchScanStatus() {
+        // given
         FileMetadata second = new FileMetadata();
         second.setUniqueName(FAKER.internet().uuid() + ".pdf");
         second.setUser(user);
@@ -174,10 +174,10 @@ class AdminFileServiceTest {
         when(fileMetadataRepository.findAllByScanStatus(ScanStatus.ERROR))
                 .thenReturn(List.of(fileMetadata, second));
 
-        //when
+        // when
         int deleted = adminFileService.deleteAllByScanStatus(ScanStatus.ERROR);
 
-        //then
+        // then
         assertThat(deleted).isEqualTo(2);
         InOrder inOrder = inOrder(fileMetadataRepository, yandexStorageService);
         inOrder.verify(fileMetadataRepository).deleteAll(List.of(fileMetadata, second));
@@ -186,9 +186,9 @@ class AdminFileServiceTest {
     }
 
     @Test
-    @DisplayName("Продолжает удаление остальных файлов из S3 при сбое на одном")
-    void shouldContinueStorageCleanup_whenS3FailsForOneFile() {
-        //given
+    @DisplayName("deleteAllByScanStatus - продолжает очистку S3 после сбоя удаления одного объекта")
+    void deleteAllByScanStatus_shouldContinueStorageCleanup_whenS3DeletionFailsForOneFile() {
+        // given
         FileMetadata second = new FileMetadata();
         second.setUniqueName(FAKER.internet().uuid() + ".pdf");
         second.setUser(user);
@@ -198,26 +198,26 @@ class AdminFileServiceTest {
         doThrow(new RuntimeException()).when(yandexStorageService)
                 .deleteFileYandexS3(fileMetadata.getUniqueName());
 
-        //when
+        // when
         int deleted = adminFileService.deleteAllByScanStatus(ScanStatus.ERROR);
 
-        //then
+        // then
         assertThat(deleted).isEqualTo(2);
         verify(yandexStorageService).deleteFileYandexS3(second.getUniqueName());
     }
 
     @Test
-    @DisplayName("Удаляет заражённые файлы из БД и S3 наравне с другими статусами")
-    void shouldDeleteMetadataAndS3_whenStatusIsInfected() {
-        //given
+    @DisplayName("deleteAllByScanStatus - удаляет метаданные и объекты S3 для заражённых файлов")
+    void deleteAllByScanStatus_shouldDeleteMetadataAndS3Objects_whenStatusIsInfected() {
+        // given
         fileMetadata.setScanStatus(ScanStatus.INFECTED);
         when(fileMetadataRepository.findAllByScanStatus(ScanStatus.INFECTED))
                 .thenReturn(List.of(fileMetadata));
 
-        //when
+        // when
         int deleted = adminFileService.deleteAllByScanStatus(ScanStatus.INFECTED);
 
-        //then
+        // then
         assertThat(deleted).isEqualTo(1);
         InOrder inOrder = inOrder(fileMetadataRepository, yandexStorageService);
         inOrder.verify(fileMetadataRepository).deleteAll(List.of(fileMetadata));

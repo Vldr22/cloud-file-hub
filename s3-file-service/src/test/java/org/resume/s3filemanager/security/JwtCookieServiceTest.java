@@ -1,6 +1,7 @@
 package org.resume.s3filemanager.security;
 
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@DisplayName("JwtCookieService - установка, очистка и чтение cookie авторизации")
 class JwtCookieServiceTest {
 
     private static final String TOKEN = "my.jwt.token";
@@ -29,19 +31,19 @@ class JwtCookieServiceTest {
     private JwtCookieService jwtCookieService;
 
 
-    // setAuthCookie
-    /**
-     * Cookie устанавливается с токеном и обязательными атрибутами безопасности.
-     */
     @Test
-    void setAuthCookie_addsSetCookieHeader_withToken() {
+    @DisplayName("setAuthCookie - устанавливает cookie с токеном, защитными атрибутами и сроком действия JWT")
+    void setAuthCookie_shouldAddSetCookieHeader_whenTokenIsProvided() {
+        // given
         when(securityProperties.isCookieSecure()).thenReturn(false);
         when(jwtTokenService.getExpirationSeconds()).thenReturn(3600L);
 
         MockHttpServletResponse response = new MockHttpServletResponse();
 
+        // when
         jwtCookieService.setAuthCookie(response, TOKEN);
 
+        // then
         String setCookie = response.getHeader("Set-Cookie");
         assertThat(setCookie)
                 .contains(SecurityConstants.COOKIE_NAME + "=" + TOKEN)
@@ -51,66 +53,77 @@ class JwtCookieServiceTest {
                 .contains("Max-Age=3600");
     }
 
-    // clearAuthCookie
-
-    /**
-     * Cookie очищается установкой Max-Age=0.
-     */
     @Test
-    void clearAuthCookie_setsMaxAgeToZero() {
+    @DisplayName("clearAuthCookie - устанавливает Max-Age=0 для cookie авторизации")
+    void clearAuthCookie_shouldSetMaxAgeToZero_whenClearingCookie() {
+        // given
         when(securityProperties.isCookieSecure()).thenReturn(false);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
+        // when
         jwtCookieService.clearAuthCookie(response);
 
+        // then
         assertThat(response.getHeader("Set-Cookie"))
                 .contains(SecurityConstants.COOKIE_NAME + "=")
                 .contains("Max-Age=0");
     }
 
-    // extractToken
-
-    /**
-     * Cookie отсутствуют — возвращается null.
-     */
     @Test
-    void extractToken_returnsNull_whenNoCookies() {
-        assertThat(jwtCookieService.extractToken(new MockHttpServletRequest())).isNull();
+    @DisplayName("extractToken - возвращает null, если в запросе нет cookie")
+    void extractToken_shouldReturnNull_whenNoCookiesArePresent() {
+        // given
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        // when
+        String token = jwtCookieService.extractToken(request);
+
+        // then
+        assertThat(token).isNull();
     }
 
-    /**
-     * Нужный cookie присутствует — возвращается его значение.
-     */
     @Test
-    void extractToken_returnsToken_whenCookiePresent() {
+    @DisplayName("extractToken - возвращает токен из cookie авторизации")
+    void extractToken_shouldReturnToken_whenAuthCookieIsPresent() {
+        // given
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new Cookie(SecurityConstants.COOKIE_NAME, TOKEN));
 
-        assertThat(jwtCookieService.extractToken(request)).isEqualTo(TOKEN);
+        // when
+        String token = jwtCookieService.extractToken(request);
+
+        // then
+        assertThat(token).isEqualTo(TOKEN);
     }
 
-    /**
-     * Среди нескольких cookie — возвращается значение нужного.
-     */
     @Test
-    void extractToken_returnsCorrectToken_whenMultipleCookiesPresent() {
+    @DisplayName("extractToken - выбирает cookie авторизации среди нескольких cookie")
+    void extractToken_shouldReturnAuthToken_whenMultipleCookiesArePresent() {
+        // given
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(
                 new Cookie("other_cookie", "other_value"),
                 new Cookie(SecurityConstants.COOKIE_NAME, TOKEN)
         );
 
-        assertThat(jwtCookieService.extractToken(request)).isEqualTo(TOKEN);
+        // when
+        String token = jwtCookieService.extractToken(request);
+
+        // then
+        assertThat(token).isEqualTo(TOKEN);
     }
 
-    /**
-     * Cookie с другим именем — возвращается null.
-     */
     @Test
-    void extractToken_returnsNull_whenCookieNameDoesNotMatch() {
+    @DisplayName("extractToken - возвращает null, если имя cookie не совпадает")
+    void extractToken_shouldReturnNull_whenCookieNameDoesNotMatch() {
+        // given
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new Cookie("wrong_name", TOKEN));
 
-        assertThat(jwtCookieService.extractToken(request)).isNull();
+        // when
+        String token = jwtCookieService.extractToken(request);
+
+        // then
+        assertThat(token).isNull();
     }
 }

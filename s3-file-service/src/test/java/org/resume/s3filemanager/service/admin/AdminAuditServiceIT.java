@@ -3,6 +3,7 @@ package org.resume.s3filemanager.service.admin;
 import com.github.javafaker.Faker;
 import io.hypersistence.utils.hibernate.type.basic.Inet;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.resume.s3filemanager.BaseIntegrationTest;
 import org.resume.s3filemanager.audit.AuditOperation;
@@ -19,6 +20,7 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@DisplayName("AdminAuditService - фильтрация журнала аудита")
 class AdminAuditServiceIT extends BaseIntegrationTest {
 
     private static final Faker FAKER = new Faker();
@@ -48,11 +50,10 @@ class AdminAuditServiceIT extends BaseIntegrationTest {
                 .build());
     }
 
-    /**
-     * Фильтрация по username — возвращает только записи нужного пользователя.
-     */
     @Test
-    void shouldReturnLogs_filteredByUsername() {
+    @DisplayName("getAuditLogs - возвращает только записи указанного пользователя")
+    void getAuditLogs_shouldReturnMatchingLogs_whenFilteredByUsername() {
+        // given
         saveLog(username, AuditOperation.FILE_UPLOAD, CommonResponseStatus.SUCCESS, Instant.now());
         saveLog(FAKER.name().username(), AuditOperation.FILE_UPLOAD, CommonResponseStatus.SUCCESS, Instant.now());
 
@@ -63,17 +64,18 @@ class AdminAuditServiceIT extends BaseIntegrationTest {
                 null,
                 null);
 
+        // when
         Page<AuditLogResponse> result = adminAuditService.getAuditLogs(filter, PageRequest.of(0, 10));
 
+        // then
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(result.getContent().get(0).username()).isEqualTo(username);
     }
 
-    /**
-     * Фильтрация по operation — возвращает только записи с нужной операцией.
-     */
     @Test
-    void shouldReturnLogs_filteredByOperation() {
+    @DisplayName("getAuditLogs - возвращает только записи с указанной операцией")
+    void getAuditLogs_shouldReturnMatchingLogs_whenFilteredByOperation() {
+        // given
         saveLog(username, AuditOperation.FILE_UPLOAD, CommonResponseStatus.SUCCESS, Instant.now());
         saveLog(username, AuditOperation.FILE_DELETE, CommonResponseStatus.SUCCESS, Instant.now());
 
@@ -84,17 +86,18 @@ class AdminAuditServiceIT extends BaseIntegrationTest {
                 null,
                 null);
 
+        // when
         Page<AuditLogResponse> result = adminAuditService.getAuditLogs(filter, PageRequest.of(0, 10));
 
+        // then
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(result.getContent().get(0).operation()).isEqualTo(AuditOperation.FILE_UPLOAD);
     }
 
-    /**
-     * Фильтрация по статусу — возвращает только записи с нужным статусом.
-     */
     @Test
-    void shouldReturnLogs_filteredByStatus() {
+    @DisplayName("getAuditLogs - возвращает только записи с указанным статусом")
+    void getAuditLogs_shouldReturnMatchingLogs_whenFilteredByStatus() {
+        // given
         saveLog(username, AuditOperation.FILE_UPLOAD, CommonResponseStatus.SUCCESS, Instant.now());
         saveLog(username, AuditOperation.FILE_UPLOAD, CommonResponseStatus.ERROR, Instant.now());
 
@@ -105,17 +108,18 @@ class AdminAuditServiceIT extends BaseIntegrationTest {
                 null,
                 null);
 
+        // when
         Page<AuditLogResponse> result = adminAuditService.getAuditLogs(filter, PageRequest.of(0, 10));
 
+        // then
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(result.getContent().get(0).status()).isEqualTo(CommonResponseStatus.ERROR);
     }
 
-    /**
-     * Фильтрация по временному диапазону — возвращает только записи в периоде.
-     */
     @Test
-    void shouldReturnLogs_filteredByTimeRange() {
+    @DisplayName("getAuditLogs - возвращает только записи за указанный период")
+    void getAuditLogs_shouldReturnMatchingLogs_whenFilteredByTimeRange() {
+        // given
         Instant past = Instant.now().minusSeconds(3600);
         Instant now = Instant.now();
 
@@ -132,16 +136,18 @@ class AdminAuditServiceIT extends BaseIntegrationTest {
                 from,
                 to);
 
+        // when
         Page<AuditLogResponse> result = adminAuditService.getAuditLogs(filter, PageRequest.of(0, 10));
 
+        // then
         assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getContent().getFirst().timestamp()).isBetween(from, to);
     }
 
-    /**
-     * Пустой фильтр — возвращает все записи.
-     */
     @Test
-    void shouldReturnAllLogs_whenFilterIsEmpty() {
+    @DisplayName("getAuditLogs - возвращает все записи при пустом фильтре")
+    void getAuditLogs_shouldReturnAllLogs_whenFilterIsEmpty() {
+        // given
         saveLog(username, AuditOperation.FILE_UPLOAD, CommonResponseStatus.SUCCESS, Instant.now());
         saveLog(username, AuditOperation.FILE_DELETE, CommonResponseStatus.ERROR, Instant.now());
 
@@ -152,8 +158,10 @@ class AdminAuditServiceIT extends BaseIntegrationTest {
                 null,
                 null);
 
+        // when
         Page<AuditLogResponse> result = adminAuditService.getAuditLogs(filter, PageRequest.of(0, 10));
 
+        // then
         assertThat(result.getTotalElements()).isEqualTo(2);
     }
 }
