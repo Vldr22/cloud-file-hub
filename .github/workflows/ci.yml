@@ -26,4 +26,4 @@ jobs:
           cache: maven
 
       - name: Build & run tests
-        run: ./mvnw verify -pl s3-file-service -am
+        run: ./mvnw verify

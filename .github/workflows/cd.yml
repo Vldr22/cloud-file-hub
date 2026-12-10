@@ -108,6 +108,16 @@ jobs:
             # Логин в GHCR
             echo "$GHCR_PAT" | docker login ghcr.io -u vldr22 --password-stdin
 
+            # Проверка nginx с сертификатами VPS до переключения контейнеров.
+            # Подставляем адрес backend только для проверки на пустом сервере.
+            docker-compose -f docker-compose.yml -f docker-compose.observability.yml -f - \
+              run --rm --no-deps -T --entrypoint nginx nginx -t <<'NGINX_CHECK'
+            services:
+              nginx:
+                extra_hosts:
+                  - "s3-file-service:127.0.0.1"
+            NGINX_CHECK
+
             # Deploy
             docker-compose -f docker-compose.yml -f docker-compose.observability.yml pull s3-file-service antivirus-service
             docker-compose -f docker-compose.yml -f docker-compose.observability.yml up -d --remove-orphans
