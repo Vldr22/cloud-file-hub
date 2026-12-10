@@ -42,9 +42,6 @@
 
 Ограничения: файл до 30MB, тип проверяется по сигнатуре содержимого, rate limiting на Nginx (`auth` 5r/min, `upload` 2r/s, `api` 10r/s).
 
-**Доступ:**
-- API: https://cloudfilehub.duckdns.org/api/v1/home
-
 ## API
 
 | Метод | Путь | Описание |
