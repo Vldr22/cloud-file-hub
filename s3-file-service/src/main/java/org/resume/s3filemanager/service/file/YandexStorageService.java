@@ -4,15 +4,19 @@ package org.resume.s3filemanager.service.file;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.resume.common.properties.YandexStorageProperties;
-import org.resume.s3filemanager.exception.FileNotFoundException;
 import org.resume.s3filemanager.exception.S3YandexException;
+import org.resume.s3filemanager.properties.FileDownloadProperties;
+import org.springframework.http.ContentDisposition;
 import org.springframework.stereotype.Service;
-import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
-import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Выполняет операции с файлами в Yandex Object Storage через S3 API.
@@ -23,7 +27,9 @@ import java.io.IOException;
 public class YandexStorageService {
 
     private final S3Client yandexS3Client;
+    private final S3Presigner yandexS3Presigner;
     private final YandexStorageProperties properties;
+    private final FileDownloadProperties downloadProperties;
 
     /**
      * Загружает содержимое файла под заданным ключом.
@@ -48,26 +54,30 @@ public class YandexStorageService {
     }
 
     /**
-     * Скачивает весь объект в массив байт.
-     *
-     * @throws FileNotFoundException если ключ отсутствует в хранилище
-     * @throws S3YandexException при ошибке S3 или чтения объекта
+     * Подписывает ссылку для скачивания объекта с исходным именем файла.
+     * Содержимое объекта при этом не загружается.
      */
-    public byte[] downloadFileYandexS3(String uniqueFileName) {
-        try (ResponseInputStream<GetObjectResponse> response = yandexS3Client.getObject(
-                GetObjectRequest.builder()
-                        .bucket(properties.getBucketName())
-                        .key(uniqueFileName)
-                        .build()
-        )) {
-            return response.readAllBytes();
+    public URI createDownloadLink(String objectKey, String originalFileName) {
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(originalFileName, StandardCharsets.UTF_8)
+                .build();
 
-        } catch (NoSuchKeyException e) {
-            log.warn("File not found in S3: {}", uniqueFileName);
-            throw new FileNotFoundException(uniqueFileName);
-        } catch (S3Exception | IOException e) {
-            log.error("S3 error downloading file: {}", uniqueFileName, e);
-            throw new S3YandexException(e, uniqueFileName);
+        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+                .bucket(properties.getBucketName())
+                .key(objectKey)
+                .responseContentDisposition(disposition.toString())
+                .build();
+
+        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+                .signatureDuration(downloadProperties.getLinkTtl())
+                .getObjectRequest(getObjectRequest)
+                .build();
+
+        try {
+            return URI.create(yandexS3Presigner.presignGetObject(presignRequest).url().toExternalForm());
+        } catch (SdkException e) {
+            log.error("S3 error signing download link for: {}", objectKey, e);
+            throw new S3YandexException(e, objectKey);
         }
     }
 

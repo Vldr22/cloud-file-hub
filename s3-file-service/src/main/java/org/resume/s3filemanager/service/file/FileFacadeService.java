@@ -7,7 +7,6 @@ import org.resume.s3filemanager.audit.AuditOperation;
 import org.resume.s3filemanager.audit.Auditable;
 import org.resume.s3filemanager.audit.ResourceType;
 import org.resume.s3filemanager.constant.SuccessMessages;
-import org.resume.s3filemanager.dto.FileDownloadResponse;
 import org.resume.s3filemanager.dto.FileResponse;
 import org.resume.s3filemanager.dto.MultipleUploadResponse;
 import org.resume.s3filemanager.entity.FileMetadata;
@@ -24,8 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -91,14 +89,13 @@ public class FileFacadeService {
     }
 
     /**
-     * Возвращает содержимое только файла со статусом {@code CLEAN}; заблокированный владелец считается
-     * отсутствующим.
+     * Выдаёт подписанную ссылку для файла со статусом {@code CLEAN} и доступным владельцем.
      *
      * @throws FileNotFoundException если файл или его владелец недоступны
      * @throws FileNotAvailableException если проверка файла не завершена успешно
      */
     @Auditable(operation = AuditOperation.FILE_DOWNLOAD, resourceType = ResourceType.FILE)
-    public FileDownloadResponse downloadFile(String uniqueName) {
+    public URI createDownloadLink(String uniqueName) {
         FileMetadata metadata = fileMetadataService.findByUniqueName(uniqueName);
 
         if (metadata.getUser().getStatus() == UserStatus.BLOCKED) {
@@ -109,19 +106,7 @@ public class FileFacadeService {
             throw new FileNotAvailableException(metadata.getScanStatus());
         }
 
-        byte[] data = fileStorageService.downloadFileYandexS3(uniqueName);
-
-        String encodedFileName = URLEncoder.encode(
-                metadata.getOriginalName(),
-                StandardCharsets.UTF_8
-        ).replace("+", "%20");
-
-        return FileDownloadResponse.builder()
-                .content(data)
-                .fileName(encodedFileName)
-                .contentType(metadata.getType())
-                .size(data.length)
-                .build();
+        return fileStorageService.createDownloadLink(uniqueName, metadata.getOriginalName());
     }
 
     /**
