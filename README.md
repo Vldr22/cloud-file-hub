@@ -1,5 +1,5 @@
 ![Java](https://img.shields.io/badge/Java-21-orange)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.4-brightgreen)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen)
 ![Maven](https://img.shields.io/badge/Maven-4.0.0-blue)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-003153)
 ![Redis](https://img.shields.io/badge/Redis-7-7B001C)
@@ -14,7 +14,6 @@
 ![CI](https://github.com/Vldr22/cloud-file-hub/actions/workflows/ci.yml/badge.svg?style=flat-square)
 
 # CloudFileHub
-> 🚀 **Live demo:** https://cloudfilehub.duckdns.org/swagger-ui/index.html
 
 Файловый хостинг на S3 с JWT-аутентификацией, ролевой моделью и асинхронным антивирусным сканированием.
 
@@ -45,8 +44,6 @@
 
 **Доступ:**
 - API: https://cloudfilehub.duckdns.org/api/v1/home
-- Swagger UI: https://cloudfilehub.duckdns.org/swagger-ui/index.html
-- Kafka UI: https://cloudfilehub.duckdns.org/kafka-ui/
 
 ## API
 
@@ -64,7 +61,7 @@
 | `DELETE` | `/api/v1/files/{uniqueName}` | удаление своего файла, ADMIN удаляет любой |
 | `*` | `/api/v1/admin/**` | пользователи, аудит-логи, статистика файлов, повторное сканирование и DLT |
 
-Полная спецификация: [docs/openapi.yaml](docs/openapi.yaml). Это снимок, deploy-версия доступна в [Swagger UI](https://cloudfilehub.duckdns.org/swagger-ui/index.html).
+Снимок спецификации API хранится в [docs/openapi.yaml](docs/openapi.yaml).
 
 ## Тестирование
 
@@ -85,8 +82,8 @@
 ```bash
 git clone https://github.com/Vldr22/cloud-file-hub.git
 cd cloud-file-hub
-cp .env.example .env                # заполнить переменные окружения
-./scripts/docker-build-and-logs.sh  # 1) Собрать, 2) Поднять
+cp .env.example .env # заполнить переменные окружения
+docker compose -f docker-compose.dev.yml up -d --build
 ```
 
 ## Roadmap
