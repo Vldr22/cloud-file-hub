@@ -1,33 +1,25 @@
 ![Java](https://img.shields.io/badge/Java-21-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen)
-![Maven](https://img.shields.io/badge/Maven-4.0.0-blue)
+![Maven Wrapper](https://img.shields.io/badge/Maven%20Wrapper-3.9.6-blue)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-003153)
 ![Redis](https://img.shields.io/badge/Redis-7-7B001C)
 ![Kafka](https://img.shields.io/badge/Kafka-3.7-9400D3)
 ![Docker](https://img.shields.io/badge/Docker-Compose-0092CC)
-![AWS S3](https://img.shields.io/badge/AWS%20S3-Yandex-orange)
+![Yandex Object Storage](https://img.shields.io/badge/Yandex%20Object%20Storage-S3-orange)
 ![Nginx](https://img.shields.io/badge/Nginx-alpine-green)
 ![Swagger](https://img.shields.io/badge/Swagger-OpenAPI%203.0-85EA2D)
-![ClamAV](https://img.shields.io/badge/ClamAV-antivirus-EFEF34)
+![ClamAV](https://img.shields.io/badge/ClamAV-1.5.2-EFEF34)
+![Grafana Loki](https://img.shields.io/badge/Grafana%20Loki-3.7.0-EAB839)
+![Grafana](https://img.shields.io/badge/Grafana-13.3.0-F46800)
 ![VPS](https://img.shields.io/badge/Deploy-VPS-47A248)
 ![CD](https://github.com/Vldr22/cloud-file-hub/actions/workflows/cd.yml/badge.svg?style=flat-square)
 ![CI](https://github.com/Vldr22/cloud-file-hub/actions/workflows/ci.yml/badge.svg?style=flat-square)
 
 # CloudFileHub
 
-Файловый хостинг на S3 с JWT-аутентификацией, ролевой моделью и асинхронным антивирусным сканированием.
+Файловый хостинг на S3 с ролевым доступом. Загруженные файлы проверяются антивирусом в фоне и становятся доступны для скачивания после успешной проверки.
 
-## Архитектура
-
-* **Слои** - в `s3-file-service` цепочка `Controller -> Facade -> Service -> Repository`: контроллеры без бизнес-логики, фасад координирует сервисы и собирает ответ.
-* **Асинхронное сканирование** - загрузка не ждёт антивирус: событие уходит в Kafka, `antivirus-service` забирает файл из S3, прогоняет через ClamAV и возвращает вердикт отдельным топиком.
-* **Transactional Outbox** - события пишутся в БД, доставляются в Kafka планировщиком с retry и exponential backoff, поэтому недоступность брокера не теряет событий.
-* **Стратегии вместо ветвлений** - обработка ошибок пакетной загрузки вынесена в `ErrorResponseStrategy`, новый тип ошибки добавляется новой реализацией без правки существующего кода.
-* **Валидация аннотациями** - правила вынесены в собственные ограничения (`@ValidFile`, `@ValidBatchSize`) вместо цепочек проверок в сервисах.
-* **Мгновенный отзыв токенов** - JWT в HttpOnly cookie плюс whitelist в Redis: выход и блокировка пользователя действуют сразу, не дожидаясь истечения срока.
-* **Аудит через AOP** - бизнес-код не знает о журналировании, записи пишутся асинхронно с прокидыванием MDC в фоновый поток.
-
-![Архитектура CloudFileHub](docs/images/architecture.svg)
+[![Открыть сайт проекта](https://img.shields.io/badge/%D0%9E%D1%82%D0%BA%D1%80%D1%8B%D1%82%D1%8C%20%D1%81%D0%B0%D0%B9%D1%82%20%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82%D0%B0-0969DA?style=flat)](https://cloudfilehub.duckdns.org/api/v1/home)
 
 ## Возможности
 
@@ -40,7 +32,18 @@
 | Аудит-логи и статистика | | | + |
 | Повторное сканирование и DLT | | | + |
 
-Ограничения: файл до 30MB, тип проверяется по сигнатуре содержимого, rate limiting на Nginx (`auth` 5r/min, `upload` 2r/s, `api` 10r/s).
+Ограничения: файлы до 30 МБ в разрешённых форматах, rate limiting на Nginx (`auth` 5r/min, `upload` 2r/s, `api` 10r/s).
+
+## Архитектура
+
+- **Асинхронное сканирование.** `s3-file-service` сохраняет файл в S3. `antivirus-service` получает событие через Kafka, проверяет файл с помощью ClamAV и публикует результат.
+- **Восстановление при сбоях.** Метаданные файла и событие сохраняются в одной транзакции PostgreSQL. Transactional Outbox повторяет отправку в Kafka при сбое, а планировщик ставит зависшие файлы на повторную проверку.
+- **Управление доступом.** JWT передаётся в `HttpOnly` cookie. Redis позволяет отозвать токен при выходе или блокировке пользователя.
+- **Валидация файлов.** `@ValidFile` и `@ValidBatchSize` проверяют одиночную и пакетную загрузку.
+  Валидатор сверяет MIME-тип, определённый Apache Tika, с расширением файла.
+- **Аудит через AOP.** Аспекты перехватывают операции с файлами и отправляют записи в журнал аудита асинхронно. `MDC` сохраняет контекст запроса при передаче в фоновый поток.
+
+![Архитектура CloudFileHub](docs/images/architecture.svg)
 
 ## API
 
@@ -62,22 +65,20 @@
 
 ## Тестирование
 
-Модули `s3-file-service` и `antivirus-service` содержат юнит-тесты на JUnit и Mockito, а также интеграционные тесты на Testcontainers. Maven Surefire запускает юнит-тесты, Maven Failsafe - интеграционные. Тесты `s3-file-service` используют PostgreSQL, Redis, Kafka и S3Mock. Тесты `antivirus-service` проверяют сканирование обычного файла и сигнатуры EICAR через ClamAV.
+Оба сервиса покрыты юнит-тестами на JUnit и Mockito и интеграционными тестами на Testcontainers.
 
-Для локального прогона нужны JDK 21 и запущенный Docker.
+- `s3-file-service` проверяет сценарии с PostgreSQL, Redis, Kafka и S3Mock.
+- `antivirus-service` проверяет через реальный ClamAV два результата сканирования: `CLEAN` для обычного файла и `INFECTED` для тестовой сигнатуры EICAR.
+
+Для локального запуска нужны JDK 21 и Docker.
 
 ```bash
 ./mvnw clean verify
 ```
 
-JaCoCo объединяет покрытие юнит- и интеграционных тестов в отдельный отчёт для каждого модуля.
+Отчёты JaCoCo объединяют покрытие юнит- и интеграционных тестов каждого сервиса и обновляются после успешного `verify` в `main`.
 
-| Модуль | Локальный отчёт | GitHub Pages |
-|---|---|---|
-| `s3-file-service` | `s3-file-service/target/site/jacoco/index.html` | [Отчёт s3-file-service](https://vldr22.github.io/cloud-file-hub/s3-file-service/index.html) |
-| `antivirus-service` | `antivirus-service/target/site/jacoco/index.html` | [Отчёт antivirus-service](https://vldr22.github.io/cloud-file-hub/antivirus-service/index.html) |
-
-Оба отчёта доступны в артефакте `jacoco-reports` на странице успешного прогона [GitHub Actions](https://github.com/Vldr22/cloud-file-hub/actions). Ссылки на GitHub Pages заработают после первой успешной публикации. Отчёты обновляются после успешного `verify` при пуше в `main`.
+[Отчёт s3-file-service](https://vldr22.github.io/cloud-file-hub/s3-file-service/index.html) · [Отчёт antivirus-service](https://vldr22.github.io/cloud-file-hub/antivirus-service/index.html)
 
 ## Быстрый старт
 ```bash
@@ -95,7 +96,7 @@ docker compose -f docker-compose.dev.yml up -d --build
 - [x] Outbox pattern — гарантированная доставка событий в Kafka
 - [x] Presigned URL для скачивания файлов напрямую из S3
 - [ ] Вынести аутентификацию и авторизацию в отдельный сервис
-- [ ] Фронтенд через AI
+- [ ] Веб-интерфейс для загрузки и просмотра файлов
 - [ ] Email-уведомления о результатах сканирования
 - [ ] Полнотекстовый поиск (Elasticsearch)
 
