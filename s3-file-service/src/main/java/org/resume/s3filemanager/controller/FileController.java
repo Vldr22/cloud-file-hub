@@ -3,7 +3,11 @@ package org.resume.s3filemanager.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.SchemaProperty;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -65,9 +69,15 @@ public class FileController {
      * Загружает несколько файлов для администратора.
      */
     @Operation(summary = "Множественная загрузка",
-            description = "Загружает до ${app.multiple-upload.max-batch-size} файлов. Только для администраторов")
+            description = "Загружает до ${app.multiple-upload.max-batch-size} файлов. Только для администраторов",
+            requestBody = @RequestBody(required = true, content = @Content(
+                    mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                    schema = @Schema(type = "object", requiredProperties = "files"),
+                    schemaProperties = @SchemaProperty(name = "files", array = @ArraySchema(
+                            schema = @Schema(type = "string", format = "binary")))
+            )))
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Хотя бы один файл загружен успешно (частичный успех возможен)"),
+            @ApiResponse(responseCode = "201", description = "Хотя бы один файл загружен. Ответ содержит результат для каждого файла"),
             @ApiResponse(responseCode = "400", description = "Все файлы не прошли загрузку или превышен лимит файлов"),
             @ApiResponse(responseCode = "401", description = "Токен отсутствует или истёк"),
             @ApiResponse(responseCode = "403", description = "Недостаточно прав"),
@@ -76,7 +86,7 @@ public class FileController {
     @PostMapping(value = "/multiple-upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public CommonResponse<List<MultipleUploadResponse>> multipleUpload(
-            @Parameter(description = "Файлы для загрузки (до ${app.multiple-upload.max-batch-size})", required = true)
+            @Parameter(hidden = true)
             @RequestParam("files") @ValidBatchSize MultipartFile[] files,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
         List<MultipleUploadResponse> results = fileFacadeService.multipleUpload(files, authenticatedUser);

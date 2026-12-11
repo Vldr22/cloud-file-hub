@@ -308,7 +308,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CommonResponseVoid"
         "413":
-          description: Файл превышает 30 МБ или запрос превышает транспортный лимит
+          description: Превышен лимит размера файла или запроса
           content:
             '*/*':
               schema:
@@ -344,19 +344,21 @@ paths:
       summary: Множественная загрузка
       description: Загружает до 5 файлов. Только для администраторов
       operationId: multipleUpload
-      parameters:
-      - name: files
-        in: query
-        description: Файлы для загрузки (до 5)
+      requestBody:
         required: true
-        schema:
-          type: array
-          items:
-            type: string
-            format: binary
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - files
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
       responses:
-        "413":
-          description: Запрос превышает транспортный лимит
         "409":
           description: Conflict
           content:
@@ -388,7 +390,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CommonResponseVoid"
         "413":
-          description: Payload Too Large
+          description: Запрос превышает транспортный лимит
           content:
             '*/*':
               schema:
@@ -412,7 +414,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CommonResponseVoid"
         "201":
-          description: Хотя бы один файл загружен успешно (частичный успех возможен)
+          description: Хотя бы один файл загружен. Ответ содержит результат для каждого файла
           content:
             '*/*':
               schema:
