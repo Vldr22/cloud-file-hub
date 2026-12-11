@@ -19,4 +19,8 @@ public record RegisterRequest(
         @ValidPassword
         String password
 ) {
+    @Override
+    public String toString() {
+        return "RegisterRequest";
+    }
 }

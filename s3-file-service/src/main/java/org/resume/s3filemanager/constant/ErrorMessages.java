@@ -18,7 +18,7 @@ public class ErrorMessages {
     public static final String DUPLICATE_FILE_ERROR = "Duplicate file. File already exists";
     public static final String FILE_STORAGE_ERROR = "Unable to process the file operation in the storage";
     public static final String FILE_ALREADY_BEEN_UPLOADED = "File already been uploaded";
-    public static final String FILE_SIZE_EXCEEDED = "File size exceeds the maximum allowed limit of %s";
+    public static final String MULTIPART_REQUEST_TOO_LARGE = "Multipart request exceeds the maximum allowed size";
     public static final String FILE_READ_ERROR = "Failed to read file";
     public static final String ACCESS_DENIED_DELETE_FILE = "Cannot delete other user's file";
     public static final String FILES_UPLOAD_ERROR = "Failed to upload all added files";

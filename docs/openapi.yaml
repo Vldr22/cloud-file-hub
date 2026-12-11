@@ -53,7 +53,7 @@ info:
     * `403` — недостаточно прав или лимит загрузки исчерпан
     * `404` — файл или пользователь не найден
     * `409` — конфликт (username уже занят, файл дублируется)
-    * `413` — файл превышает максимальный размер (30MB)
+    * `413` - превышен транспортный лимит запроса или размер одиночного файла превышает 30 МБ. При множественной загрузке превышение лимита отдельным файлом отражается в его результате.
     * `500` — ошибка S3 или внутренняя ошибка сервера
   contact:
     name: Vladimir — GitHub
@@ -308,7 +308,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CommonResponseVoid"
         "413":
-          description: Файл превышает 30MB
+          description: Превышен лимит размера файла или запроса
           content:
             '*/*':
               schema:
@@ -344,16 +344,20 @@ paths:
       summary: Множественная загрузка
       description: Загружает до 5 файлов. Только для администраторов
       operationId: multipleUpload
-      parameters:
-      - name: files
-        in: query
-        description: Файлы для загрузки (до 5)
+      requestBody:
         required: true
-        schema:
-          type: array
-          items:
-            type: string
-            format: binary
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - files
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
       responses:
         "409":
           description: Conflict
@@ -386,7 +390,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CommonResponseVoid"
         "413":
-          description: Payload Too Large
+          description: Запрос превышает транспортный лимит
           content:
             '*/*':
               schema:
@@ -410,7 +414,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CommonResponseVoid"
         "201":
-          description: Хотя бы один файл загружен успешно (частичный успех возможен)
+          description: Хотя бы один файл загружен. Ответ содержит результат для каждого файла
           content:
             '*/*':
               schema:

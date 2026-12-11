@@ -17,6 +17,7 @@ import org.resume.s3filemanager.exception.*;
 import org.resume.s3filemanager.mapper.FileMapper;
 import org.resume.s3filemanager.security.AuthenticatedUser;
 import org.resume.s3filemanager.service.file.strategy.ErrorResponseStrategyResolver;
+import org.resume.s3filemanager.validation.FileValidationError;
 import org.resume.s3filemanager.validation.FileValidator;
 import org.resume.s3filemanager.validation.TikaFileDetector;
 import org.springframework.stereotype.Service;
@@ -55,6 +56,9 @@ public class FileFacadeService {
      */
     @Auditable(operation = AuditOperation.FILE_UPLOAD, resourceType = ResourceType.FILE)
     public FileResponse uploadFile(MultipartFile file, AuthenticatedUser authenticatedUser) {
+        fileValidator.validateFile(file).ifPresent(error -> {
+            throw FileValidationException.forError(error);
+        });
         User user = filePermissionService.checkUploadPermission(authenticatedUser);
         return fileMapper.toFileResponse(uploadFileInternal(file, user));
     }
@@ -165,9 +169,10 @@ public class FileFacadeService {
      */
     private MultipleUploadResponse processSingleFile(MultipartFile file, User admin) {
         try {
-            Optional<String> validationError = fileValidator.validateFile(file);
+            Optional<FileValidationError> validationError = fileValidator.validateFile(file);
+
             if (validationError.isPresent()) {
-                return createValidationErrorResponse(file, validationError.get());
+                return createValidationErrorResponse(file, validationError.get().message());
             }
 
             FileMetadata saved = uploadFileInternal(file, admin);
