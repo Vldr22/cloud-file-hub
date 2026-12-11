@@ -16,7 +16,6 @@ import org.resume.s3filemanager.dto.MultipleUploadResponse;
 import org.resume.s3filemanager.security.AuthenticatedUser;
 import org.resume.s3filemanager.service.file.FileFacadeService;
 import org.resume.s3filemanager.validation.ValidBatchSize;
-import org.resume.s3filemanager.validation.ValidFile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -51,13 +50,13 @@ public class FileController {
             @ApiResponse(responseCode = "401", description = "Токен отсутствует или истёк"),
             @ApiResponse(responseCode = "403", description = "Лимит загрузки исчерпан или пользователь заблокирован"),
             @ApiResponse(responseCode = "409", description = "Файл уже существует"),
-            @ApiResponse(responseCode = "413", description = "Файл превышает ${spring.servlet.multipart.max-file-size}")
+            @ApiResponse(responseCode = "413", description = "Превышен лимит размера файла или запроса")
     })
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public CommonResponse<FileResponse> upload(
             @Parameter(description = "Файл для загрузки", required = true)
-            @RequestParam("file") @ValidFile MultipartFile file,
+            @RequestParam("file") MultipartFile file,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
         return CommonResponse.success(fileFacadeService.uploadFile(file, authenticatedUser));
     }
@@ -71,7 +70,8 @@ public class FileController {
             @ApiResponse(responseCode = "201", description = "Хотя бы один файл загружен успешно (частичный успех возможен)"),
             @ApiResponse(responseCode = "400", description = "Все файлы не прошли загрузку или превышен лимит файлов"),
             @ApiResponse(responseCode = "401", description = "Токен отсутствует или истёк"),
-            @ApiResponse(responseCode = "403", description = "Недостаточно прав")
+            @ApiResponse(responseCode = "403", description = "Недостаточно прав"),
+            @ApiResponse(responseCode = "413", description = "Запрос превышает транспортный лимит")
     })
     @PostMapping(value = "/multiple-upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)

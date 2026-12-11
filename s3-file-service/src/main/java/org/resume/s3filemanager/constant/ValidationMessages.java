@@ -17,9 +17,9 @@ public class ValidationMessages {
     public static final String FIELD_REQUIRED = "This field is required";
 
     // File validation
-    public static final String INVALID_FILE_TYPE = "Invalid file type";
     public static final String INVALID_BATCH_SIZE = "Invalid batch size";
     public static final String FILE_EMPTY = "File is empty or not selected";
+    public static final String FILE_SIZE_EXCEEDED = "File exceeds the allowed size limit";
     public static final String FILE_TYPE_UNKNOWN = "Unable to determine file type";
     public static final String FILE_TYPE_NOT_ALLOWED = "File type not allowed: %s (%s)";
     public static final String FILE_EXTENSION_NOT_ALLOWED = "File extension not allowed: %s";

@@ -26,8 +26,8 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 30MB
-      max-request-size: 30MB
+      max-file-size: ${spring.servlet.multipart.max-request-size}
+      max-request-size: 151MB
 
   # === Task Scheduling ===
   task:
@@ -80,6 +80,9 @@ app:
   jwt:
     secretKey: ${JWT_SECRET_KEY}
     expiration: 86400  # 24h
+
+  upload:
+    max-file-size: 30MB
 
   multiple-upload:
     max-batch-size: 5
