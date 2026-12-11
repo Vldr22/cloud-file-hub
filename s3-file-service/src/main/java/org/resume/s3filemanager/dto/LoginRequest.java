@@ -19,4 +19,8 @@ public record LoginRequest(
         @ValidPassword
         String password
 ) {
+    @Override
+    public String toString() {
+        return "LoginRequest";
+    }
 }

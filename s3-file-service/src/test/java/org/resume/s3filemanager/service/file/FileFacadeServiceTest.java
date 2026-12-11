@@ -18,6 +18,7 @@ import org.resume.s3filemanager.dto.MultipleUploadResponse;
 import org.resume.s3filemanager.entity.FileMetadata;
 import org.resume.s3filemanager.entity.User;
 import org.resume.s3filemanager.enums.CommonResponseStatus;
+import org.resume.s3filemanager.enums.FileValidationErrorType;
 import org.resume.s3filemanager.enums.UserRole;
 import org.resume.s3filemanager.enums.UserStatus;
 import org.resume.s3filemanager.exception.*;
@@ -28,6 +29,7 @@ import org.resume.s3filemanager.service.file.strategy.DuplicateFileErrorStrategy
 import org.resume.s3filemanager.service.file.strategy.ErrorResponseStrategyResolver;
 import org.resume.s3filemanager.service.file.strategy.FileReadErrorStrategy;
 import org.resume.s3filemanager.service.file.strategy.S3YandexErrorStrategy;
+import org.resume.s3filemanager.validation.FileValidationError;
 import org.resume.s3filemanager.validation.FileValidator;
 import org.resume.s3filemanager.validation.TikaFileDetector;
 import org.springframework.mock.web.MockMultipartFile;
@@ -106,6 +108,21 @@ class FileFacadeServiceTest {
     }
 
     // uploadFile
+
+    @Test
+    @DisplayName("uploadFile - останавливает загрузку при превышении размера файла")
+    void uploadFile_shouldStopBeforeStorage_whenFileExceedsSizeLimit() {
+        // given
+        FileValidationError error = new FileValidationError(
+                FileValidationErrorType.SIZE_EXCEEDED, ValidationMessages.FILE_SIZE_EXCEEDED);
+        when(fileValidator.validateFile(validPdfFile)).thenReturn(Optional.of(error));
+
+        // when / then
+        assertThatThrownBy(() -> fileFacadeService.uploadFile(validPdfFile, authenticatedUser))
+                .isInstanceOfSatisfying(FileValidationException.class,
+                        exception -> assertThat(exception.getType()).isEqualTo(FileValidationErrorType.SIZE_EXCEEDED));
+        verifyNoInteractions(fileStorageService, fileMetadataService);
+    }
 
     @Test
     @DisplayName("uploadFile - загружает файл в S3 и возвращает ответ со статусом PENDING_SCAN")
@@ -195,7 +212,8 @@ class FileFacadeServiceTest {
 
         when(filePermissionService.checkUploadPermission(authenticatedUser)).thenReturn(user);
         when(fileValidator.validateFile(validPdfFile)).thenReturn(Optional.empty());
-        when(fileValidator.validateFile(invalidFile)).thenReturn(Optional.of(validationError));
+        when(fileValidator.validateFile(invalidFile))
+                .thenReturn(Optional.of(new FileValidationError(FileValidationErrorType.INVALID_FILE, validationError)));
         when(fileHashService.calculateMD5(any())).thenReturn(FAKER.internet().uuid());
         when(fileMetadataService.saveFileWithOutboxEvent(any(), anyString(), anyString(), anyString(), eq(user)))
                 .thenReturn(saved);
@@ -231,7 +249,8 @@ class FileFacadeServiceTest {
                 new byte[]{1});
 
         when(filePermissionService.checkUploadPermission(authenticatedUser)).thenReturn(user);
-        when(fileValidator.validateFile(any())).thenReturn(Optional.of(validationError));
+        when(fileValidator.validateFile(any()))
+                .thenReturn(Optional.of(new FileValidationError(FileValidationErrorType.INVALID_FILE, validationError)));
 
         // when / then
         assertThatThrownBy(() -> fileFacadeService.multipleUpload(new MultipartFile[]{file1, file2}, authenticatedUser))

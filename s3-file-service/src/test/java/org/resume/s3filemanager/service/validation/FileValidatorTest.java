@@ -1,17 +1,20 @@
 package org.resume.s3filemanager.service.validation;
 
-import jakarta.validation.ConstraintValidatorContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.resume.s3filemanager.constant.ValidationMessages;
+import org.resume.s3filemanager.enums.FileValidationErrorType;
+import org.resume.s3filemanager.properties.UploadProperties;
+import org.resume.s3filemanager.validation.FileValidationError;
 import org.resume.s3filemanager.validation.FileValidator;
 import org.resume.s3filemanager.validation.TikaFileDetector;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.util.unit.DataSize;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Optional;
@@ -28,19 +31,13 @@ class FileValidatorTest {
     @Mock
     private TikaFileDetector tikaFileDetector;
 
-    @Mock
-    private ConstraintValidatorContext constraintValidatorContext;
-
-    @Mock
-    private ConstraintValidatorContext.ConstraintViolationBuilder violationBuilder;
-
-    @InjectMocks
     private FileValidator fileValidator;
 
     private MockMultipartFile validPdfFile;
 
     @BeforeEach
     void setUp() {
+        fileValidator = new FileValidator(tikaFileDetector, new UploadProperties(DataSize.ofMegabytes(30)));
         validPdfFile = new MockMultipartFile(
                 "file",
                 "document.pdf",
@@ -49,13 +46,47 @@ class FileValidatorTest {
     }
 
     @Test
+    @DisplayName("validateFile - отклоняет файл больше 30 МБ до чтения содержимого")
+    void validateFile_shouldReturnSizeError_whenFileExceedsLimit() throws IOException {
+        // given
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.getSize()).thenReturn(DataSize.ofMegabytes(30).toBytes() + 1);
+
+        // when
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
+
+        // then
+        assertThat(result).contains(new FileValidationError(
+                FileValidationErrorType.SIZE_EXCEEDED, ValidationMessages.FILE_SIZE_EXCEEDED));
+        verify(file, never()).getBytes();
+        verifyNoInteractions(tikaFileDetector);
+    }
+
+    @Test
+    @DisplayName("validateFile - допускает файл размером ровно 30 МБ")
+    void validateFile_shouldAllowFile_whenSizeEqualsLimit() throws IOException {
+        // given
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.getSize()).thenReturn(DataSize.ofMegabytes(30).toBytes());
+        when(file.getOriginalFilename()).thenReturn("document.pdf");
+        when(file.getBytes()).thenReturn(validPdfFile.getBytes());
+        when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("application/pdf");
+
+        // when
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @Test
     @DisplayName("validateFile - возвращает FILE_EMPTY при отсутствии файла")
     void validateFile_shouldReturnFileEmpty_whenFileIsNull() {
         // given / when
-        Optional<String> result = fileValidator.validateFile(null);
+        Optional<FileValidationError> result = fileValidator.validateFile(null);
 
         // then
-        assertThat(result).contains(ValidationMessages.FILE_EMPTY);
+        assertThat(result.map(FileValidationError::message)).contains(ValidationMessages.FILE_EMPTY);
         verifyNoInteractions(tikaFileDetector);
     }
 
@@ -66,10 +97,10 @@ class FileValidatorTest {
         MockMultipartFile file = new MockMultipartFile("file", new byte[0]);
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
-        assertThat(result).contains(ValidationMessages.FILE_EMPTY);
+        assertThat(result.map(FileValidationError::message)).contains(ValidationMessages.FILE_EMPTY);
         verifyNoInteractions(tikaFileDetector);
     }
 
@@ -84,10 +115,10 @@ class FileValidatorTest {
                 new byte[]{1, 2, 3});
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
-        assertThat(result).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
+        assertThat(result.map(FileValidationError::message)).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
     }
 
     @Test
@@ -101,10 +132,10 @@ class FileValidatorTest {
                 new byte[]{1, 2, 3});
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
-        assertThat(result).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
+        assertThat(result.map(FileValidationError::message)).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
     }
 
     @Test
@@ -120,7 +151,7 @@ class FileValidatorTest {
         when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("application/pdf");
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
         assertThat(result).isEmpty();
@@ -137,10 +168,10 @@ class FileValidatorTest {
                 new byte[]{1, 2, 3});
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
-        assertThat(result).hasValueSatisfying(msg -> assertThat(msg).contains("exe"));
+        assertThat(result.map(FileValidationError::message)).hasValueSatisfying(msg -> assertThat(msg).contains("exe"));
         verifyNoInteractions(tikaFileDetector);
     }
 
@@ -155,10 +186,10 @@ class FileValidatorTest {
                 new byte[]{1, 2, 3});
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
-        assertThat(result).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
+        assertThat(result.map(FileValidationError::message)).contains(ValidationMessages.FILE_TYPE_UNKNOWN);
         verifyNoInteractions(tikaFileDetector);
     }
 
@@ -171,10 +202,10 @@ class FileValidatorTest {
         when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("image/png");
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
-        assertThat(result).contains(String.format(ValidationMessages.FILE_TYPE_NOT_ALLOWED, "pdf", "image/png"));
+        assertThat(result.map(FileValidationError::message)).contains(String.format(ValidationMessages.FILE_TYPE_NOT_ALLOWED, "pdf", "image/png"));
     }
 
 
@@ -187,7 +218,7 @@ class FileValidatorTest {
         when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("application/pdf");
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
         assertThat(result).isEmpty();
@@ -206,10 +237,10 @@ class FileValidatorTest {
         when(file.getBytes()).thenThrow(new IOException());
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
-        assertThat(result).contains(ValidationMessages.FILE_PROCESSING_ERROR);
+        assertThat(result.map(FileValidationError::message)).contains(ValidationMessages.FILE_PROCESSING_ERROR);
     }
 
     @Test
@@ -222,43 +253,9 @@ class FileValidatorTest {
                 .thenThrow(new RuntimeException());
 
         // when
-        Optional<String> result = fileValidator.validateFile(file);
+        Optional<FileValidationError> result = fileValidator.validateFile(file);
 
         // then
-        assertThat(result).contains(ValidationMessages.FILE_PROCESSING_ERROR);
-    }
-
-    @Test
-    @DisplayName("isValid - возвращает false и регистрирует нарушение для пустого файла")
-    void isValid_shouldRegisterViolation_whenFileIsInvalid() {
-        // given
-        MockMultipartFile file = new MockMultipartFile("file", new byte[0]);
-
-        when(constraintValidatorContext.buildConstraintViolationWithTemplate(any()))
-                .thenReturn(violationBuilder);
-
-        // when
-        boolean result = fileValidator.isValid(file, constraintValidatorContext);
-
-        // then
-        assertThat(result).isFalse();
-        verify(constraintValidatorContext).disableDefaultConstraintViolation();
-        verify(constraintValidatorContext).buildConstraintViolationWithTemplate(any());
-    }
-
-    @Test
-    @DisplayName("isValid - возвращает true без регистрации нарушений для валидного файла")
-    void isValid_shouldReturnTrueWithoutViolations_whenFileIsValid() {
-        // given
-        MockMultipartFile file = validPdfFile;
-
-        when(tikaFileDetector.detectContentType(any(), eq("document.pdf"))).thenReturn("application/pdf");
-
-        // when
-        boolean result = fileValidator.isValid(file, constraintValidatorContext);
-
-        // then
-        assertThat(result).isTrue();
-        verifyNoInteractions(constraintValidatorContext);
+        assertThat(result.map(FileValidationError::message)).contains(ValidationMessages.FILE_PROCESSING_ERROR);
     }
 }

@@ -7,10 +7,11 @@ import org.resume.s3filemanager.constant.ErrorMessages;
 import org.resume.s3filemanager.constant.SecurityErrorMessages;
 import org.resume.s3filemanager.constant.ValidationMessages;
 import org.resume.s3filemanager.dto.CommonResponse;
-import org.springframework.beans.factory.annotation.Value;
+import org.resume.s3filemanager.enums.FileValidationErrorType;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -39,11 +40,17 @@ import java.util.Objects;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @Value("${spring.servlet.multipart.max-file-size:30MB}")
-    private String maxFileSize;
     public static final String ERRORS = "errors";
 
     // ========== BUSINESS EXCEPTIONS  ==========
+    @ExceptionHandler(FileValidationException.class)
+    public ResponseEntity<CommonResponse<Void>> handleFileValidation(FileValidationException e) {
+        HttpStatus status = e.getType() == FileValidationErrorType.SIZE_EXCEEDED
+                ? HttpStatus.PAYLOAD_TOO_LARGE
+                : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(createErrorResponse(status, e.getMessage()));
+    }
+
     @ExceptionHandler(DuplicateFileException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public CommonResponse<Void> handleDuplicateFile(DuplicateFileException e) {
@@ -125,10 +132,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
     public CommonResponse<Void> handleMaxUploadSize() {
-        log.warn("File size exceeds maximum: {}", maxFileSize);
+        log.warn("Multipart request exceeds the transport size limit");
         return createErrorResponse(
                 HttpStatus.PAYLOAD_TOO_LARGE,
-                String.format(ErrorMessages.FILE_SIZE_EXCEEDED, maxFileSize)
+                ErrorMessages.MULTIPART_REQUEST_TOO_LARGE
         );
     }
 
